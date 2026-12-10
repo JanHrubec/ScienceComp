@@ -1,4 +1,3 @@
-export const TEAM_SKIP_LIMIT = 5
 export const subjects = ['physics', 'computer-science', 'biology', 'chemistry', 'ess', 'math'] as const
 export type Subject = typeof subjects[number]
 export const subjectNames: Record<Subject, string> = { physics: 'Physics', 'computer-science': 'Computer Science', biology: 'Biology', chemistry: 'Chemistry', ess: 'ESS', math: 'Mathematics' }
@@ -8,22 +7,23 @@ export type Language = 'en' | 'cs'
 export interface PublicQuestion { cs: { prompt: string; choices?: string[] }; id: string; prompt: string; type: 'multiple-choice' | 'text' | 'numerical'; choices?: string[]; reward: number }
 export interface QuestionProgress { completed: number; total: number; attempts: number; question: PublicQuestion | null }
 export interface Team { id: string; name: string; age: AgeCategory; research: number; earned: number; skipsUsed: number; color: string }
-// The Commons: a live map. Tiles are { x, y }; `land` rows use '#' for island and '.' for sea.
 export interface Tile { x: number; y: number }
-// A boat is sent to a tile, or to a fishing ground (a "school") by id.
-export type BoatOrder = Tile | { school: number }
-// Orders the game endpoint accepts: a destination, or the bait switch.
-export type GameOrder = BoatOrder | { bait: boolean }
+// Land Grab: move your head `steps` cells (default 1) in a direction.
+export type GameOrder = { dir: 'up' | 'down' | 'left' | 'right'; steps?: number }
+// Team mascots, given out in roster order (sorted by name).
+export const mascots = ['🐸', '🦊', '🐼', '🐙', '🦄', '🐝', '🐧', '🦖', '🐯', '🐨', '🦉', '🐳', '🦀', '🐌', '🦩', '🐷', '🐢', '🦁', '🐰', '🦔', '🐬', '🦜', '🐞', '🐮']
 export interface GameState {
-  rules: { tickSeconds: number; fuelCost: number; catchEffort: number; hold: number; schoolMax: number; growthTicks: number; growthCap: number; goldenMax: number; goldenCap: number; goldenValue: number; baitBoost: number; baitCost: number; baitReserve: number }
+  rules: { tickSeconds: number; tileValue: number }
   clock: { tick: number; total: number }
-  map: { width: number; height: number; land: string[]; harbour: Tile } | null
-  // Fixed fishing grounds. `sail`: tiles from this team's boat; `home`: tiles from the harbour.
-  schools: { id: number; x: number; y: number; fish: number; golden: boolean; sail: number; home: number }[]
-  // Every boat, its order and route are public. `ahead`: its tiles over the next 3 ticks
-  // if nobody gives an order. Research, scores, catch meter, hold and bait are not sent for other teams.
-  boats: { team: string; name: string; color: string; x: number; y: number; target: BoatOrder | null; route: Tile[]; ahead: Tile[] }[]
-  own: { fish: number; bonus: number; hauling: number; hold: number; bait: boolean }
+  // Row-major cells: `owner` is whose land, `trail` whose trail, each as an index into `players`
+  // (-1 for none), which keeps the payload small with 20 teams; `heads` by team id;
+  // `paths`: each trail in order, from the land cell it left.
+  board: { width: number; height: number; owner: number[]; trail: number[]; heads: Record<string, Tile>; paths: Record<string, number[]> } | null
+  // `land`: cells each team owns.
+  players: { team: string; name: string; color: string; mascot: string; land: number }[]
+  // Recent captures and cuts, oldest first.
+  events: { id: number; team: string; captured: number; cut: string[] }[]
+  own: { score: number; land: number }
 }
 export interface StandingsState {
   frozenAt: number | null
@@ -36,6 +36,15 @@ export interface CompetitionState {
   serverNow: number
   status: 'waiting' | 'running' | 'finished'
   booklets: Record<Subject, string>
+  skipLimit: number
 }
 export interface TeamState { competition: CompetitionState; team: Team; progress: Record<Subject, QuestionProgress>; game: GameState; standings: StandingsState }
-export interface AdminTeam extends Team { score: number; fish: number; bonus: number; code: string; progress: Record<Subject, { completed: number; total: number }> }
+export interface AdminTeam extends Team { score: number; land: number; code: string; progress: Record<Subject, { completed: number; total: number }> }
+// What organisers can change in the admin panel (server/settings.ts has the defaults).
+export interface Settings {
+  durationMinutes: number
+  freezeMinutes: number
+  skipLimit: number
+  game: { tickSeconds: number; tileValue: number; tilesPerTeam: number; startingResearch: number }
+  booklets: Record<Subject, string>
+}

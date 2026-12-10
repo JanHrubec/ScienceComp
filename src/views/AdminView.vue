@@ -3,9 +3,10 @@ import LanguageSwitcher from '../components/LanguageSwitcher.vue'
 import { t, subjectLabel } from '../i18n'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { api, ApiError, errorMessage } from '../api'
-import { TEAM_SKIP_LIMIT, subjects, ages, type AdminTeam, type AgeCategory, type CompetitionState } from '../../shared/domain'
-import { competitionStatus, acceptCompetition } from '../competition'
+import { subjects, ages, type AdminTeam, type AgeCategory, type CompetitionState } from '../../shared/domain'
+import { competition, competitionStatus, acceptCompetition } from '../competition'
 import CompetitionTimer from '../components/CompetitionTimer.vue'
+import AdminSettings from '../components/AdminSettings.vue'
 const signedIn = ref(false), password = ref(''), error = ref(''), busy = ref(false), teams = ref<AdminTeam[]>([]), loaded = ref(false)
 const showEditor = ref(false), editing = ref<string | null>(null), name = ref(''), age = ref<AgeCategory>('11–13'), code = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined, stopped = false
@@ -28,7 +29,7 @@ function clear() { showEditor.value = false; editing.value = null; name.value = 
 function edit(team: AdminTeam) { showEditor.value = true; editing.value = team.id; name.value = team.name; age.value = team.age; code.value = team.code; window.scrollTo({ top: 0, behavior: 'instant' }) }
 async function save() {
   const old = teams.value.find(t => t.id === editing.value)
-  if (old && old.age !== age.value && !window.confirm(t('Changing age category resets this team’s progress, Research, skips, score and boat. Continue?'))) return
+  if (old && old.age !== age.value && !window.confirm(t('Changing age category resets this team’s progress, steps, skips, score and land. Continue?'))) return
   await perform(async () => { await api(editing.value ? `/admin/teams/${editing.value}` : '/admin/teams', { name: name.value, age: age.value, ...(code.value.trim() ? { code: code.value } : {}) }, editing.value ? 'PUT' : 'POST'); clear(); await load() })
 }
 async function remove() {
@@ -47,7 +48,7 @@ const total = (team: AdminTeam) => subjects.reduce((sum, s) => sum + team.progre
 </script>
 <template>
   <div class="admin">
-    <header class="admin-header"><RouterLink to="/">{{ t('Login') }}</RouterLink><CompetitionTimer /><LanguageSwitcher /><button v-if="signedIn" class="text-button" @click="logout">{{ t('Sign out') }}</button></header>
+    <header class="admin-header"><RouterLink to="/">{{ t('Team login') }}</RouterLink><CompetitionTimer /><LanguageSwitcher /><button v-if="signedIn" class="text-button" @click="logout">{{ t('Sign out') }}</button></header>
     <main>
       <p v-if="error" class="error" role="alert">{{ t(error) }}</p>
       <form v-if="!signedIn" class="admin-login" @submit.prevent="login"><label for="password">{{ t('Admin password') }}</label><input id="password" v-model="password" type="password" autocomplete="current-password" required><button :disabled="busy">{{ t('Sign in') }}</button></form>
@@ -56,7 +57,8 @@ const total = (team: AdminTeam) => subjects.reduce((sum, s) => sum + team.progre
         <section v-if="showEditor" class="team-editor">
           <form class="team-form" @submit.prevent="save"><label>{{ t('Team name') }}<input v-model="name" maxlength="60" required></label><label>{{ t('Age category') }}<select v-model="age"><option v-for="a in ages" :key="a">{{ a }}</option></select></label><label>{{ t('Login code') }}<input v-model="code" minlength="4" maxlength="8" pattern="[A-Za-z0-9]{4,8}" :placeholder="t('Auto-generate')" class="code-input"></label><button :disabled="busy">{{ t(editing ? 'Save team' : 'Create team') }}</button><button class="text-button" type="button" @click="clear">{{ t('Cancel') }}</button><button v-if="editing" type="button" class="text-button danger" :disabled="busy" @click="remove">{{ t('Delete team') }}</button></form>
         </section>
-        <div class="table-scroll"><table><thead><tr><th>{{ t('Team') }}</th><th>{{ t('Age') }}</th><th>{{ t('Code') }}</th><th>{{ t('Research') }}</th><th>{{ t('Score') }}</th><th>{{ t('Progress') }}</th><th><span class="sr-only">{{ t('Actions') }}</span></th></tr></thead><tbody><tr v-for="team in teams" :key="team.id"><th scope="row">{{ team.name }}</th><td>{{ team.age }}</td><td><strong class="mono">{{ team.code }}</strong></td><td>{{ team.research }}</td><td>{{ team.score }}</td><td><details class="team-progress"><summary>{{ completed(team) }}/{{ total(team) }}</summary><dl><template v-for="s in subjects" :key="s"><dt>{{ subjectLabel(s) }}</dt><dd>{{ team.progress[s].completed }}/{{ team.progress[s].total }}</dd></template><dt>{{ t('Question score') }}</dt><dd>{{ team.earned }}</dd><dt>{{ t('Skips used') }}</dt><dd>{{ team.skipsUsed }}/{{ TEAM_SKIP_LIMIT }}</dd><dt>{{ t('Fish caught') }}</dt><dd>{{ team.fish }}</dd><dt>{{ t('Golden points') }}</dt><dd>{{ team.bonus }}</dd></dl></details></td><td><button class="text-button" @click="edit(team)">{{ t('Edit') }}</button></td></tr></tbody></table><p v-if="loaded && !teams.length" class="empty">{{ t('No teams yet.') }}</p></div>
+        <div class="table-scroll"><table><thead><tr><th>{{ t('Team') }}</th><th>{{ t('Age') }}</th><th>{{ t('Code') }}</th><th>{{ t('Steps') }}</th><th>{{ t('Score') }}</th><th>{{ t('Progress') }}</th><th><span class="sr-only">{{ t('Actions') }}</span></th></tr></thead><tbody><tr v-for="team in teams" :key="team.id"><th scope="row"><span class="team-cell"><span class="swatch" :style="{ background: team.color }" aria-hidden="true" />{{ team.name }}</span></th><td>{{ team.age }}</td><td><strong class="mono">{{ team.code }}</strong></td><td>{{ team.research }}</td><td>{{ team.score }}</td><td><details class="team-progress"><summary>{{ completed(team) }}/{{ total(team) }}</summary><dl><template v-for="s in subjects" :key="s"><dt>{{ subjectLabel(s) }}</dt><dd>{{ team.progress[s].completed }}/{{ team.progress[s].total }}</dd></template><dt>{{ t('Question score') }}</dt><dd>{{ team.earned }}</dd><dt>{{ t('Skips used') }}</dt><dd>{{ team.skipsUsed }}/{{ competition?.skipLimit }}</dd><dt>{{ t('Land') }}</dt><dd>{{ team.land }}</dd></dl></details></td><td><button class="text-button" @click="edit(team)">{{ t('Edit') }}</button></td></tr></tbody></table><p v-if="loaded && !teams.length" class="empty">{{ t('No teams yet.') }}</p></div>
+        <AdminSettings />
         <section class="admin-reset">
           <a v-if="competitionStatus !== 'waiting'" class="history-link" href="/api/admin/history" download="match-history.json">{{ t('Match history (JSON)') }}</a>
           <button class="text-button danger" :disabled="busy" @click="reset">{{ t('Reset competition…') }}</button>
