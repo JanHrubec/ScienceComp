@@ -5,18 +5,20 @@ import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
-import { TEAM_SKIP_LIMIT, ages, subjects, type Team, type TeamState, type Subject, type AgeCategory } from '../shared/domain.js'
+import { ages, subjects, type Team, type TeamState, type Subject, type AgeCategory } from '../shared/domain.js'
 import { ApiError, transaction } from './db.js'
 import { isCorrect, parseNumber, publicQuestion, type QuestionBank } from './questions.js'
-import { gameState, setOrder, orderSchema, initializeGame, createTeamGame, resetTeamGame, resetGame, startGame, teamScore, matchHistory } from './game/commons.js'
+import { gameState, setOrder, orderSchema, initializeGame, createTeamGame, resetTeamGame, resetGame, startGame, teamScore, matchHistory } from './game/territory.js'
 import { competitionState, requireRunning, startCompetition } from './competition.js'
 import { advanceGame, catchUp, standingsState } from './game/standings.js'
 import { answerReward } from '../shared/scoring.js'
+import { defaultSettings, getSettings, saveSettings, settingsSchema } from './settings.js'
 interface TeamRow { id: string; name: string; age: AgeCategory; code: string; research: number; earned: number; skips_used: number; color: string }
 interface ProgressRow { completed: number; attempts: number }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
-const teamInput = z.object({ name: z.string().trim().min(1).max(60), age: z.enum(ages), code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,8}$/, 'Use 4–8 letters or numbers.').optional() }).strict()
-const palette = ['#176b58', '#ad542f', '#3e62a4', '#875087', '#8a701c', '#267c8d', '#ab4263', '#5e7136']
+const teamInput = z.object({ name: z.string().trim().min(1, 'Enter a team name.').max(60), age: z.enum(ages), code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,8}$/, 'Use 4–8 letters or numbers.').optional() }).strict()
+// 20 team colours, chosen to stay apart on the board; teams beyond 20 get a colour from their id.
+const palette = ['#176b58', '#ad542f', '#3e62a4', '#875087', '#8a701c', '#267c8d', '#ab4263', '#5e7136', '#d35400', '#1f8fd1', '#c0392b', '#7d3c98', '#16a085', '#d4a017', '#34495e', '#e84393', '#6d4c41', '#7cb342', '#00838f', '#9e9e2e']
 export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: string) {
   transaction(db, () => initializeGame(db))
   // Every request that reads or changes play state goes through one of these: they
@@ -38,7 +40,8 @@ export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: s
     next()
   })
   app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); res.set('Referrer-Policy', 'same-origin'); next() })
-  const loginLimiter = rateLimit({ windowMs: 60_000, limit: 60, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many login attempts. Wait a minute and try again.' } })
+  // Team and admin logins count separately, so wrong team codes cannot lock the organiser out.
+  const loginLimiter = () => rateLimit({ windowMs: 60_000, limit: 60, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many login attempts. Wait a minute and try again.' } })
   const cookieName = (role: string) => role === 'admin' ? 'science_admin' : 'science_team'
   function sessionHash(req: Request, role: string) {
     const value = req.headers.cookie?.split(';').map(v => v.trim()).find(v => v.startsWith(`${cookieName(role)}=`))?.split('=')[1]
@@ -84,13 +87,13 @@ export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: s
   }
   app.get('/api/competition', (_req, res) => res.json(competitionState(db)))
   app.get('/api/health', (_req, res) => res.json({ ok: true }))
-  app.post('/api/team/login', loginLimiter, (req, res) => {
+  app.post('/api/team/login', loginLimiter(), (req, res) => {
     const { code } = z.object({ code: z.string().trim().toUpperCase().min(1).max(8) }).parse(req.body)
     const team = db.prepare('SELECT id FROM teams WHERE code = ?').get(code)
     if (!team) throw new ApiError(401, 'That code was not found. Check it and try again.')
     setSession(req, res, 'team', String(team.id)); res.json(read(now => snapshot(String(team.id), now)))
   })
-  app.post('/api/admin/login', loginLimiter, (req, res) => {
+  app.post('/api/admin/login', loginLimiter(), (req, res) => {
     const { password } = z.object({ password: z.string().max(200) }).parse(req.body)
     if (!timingSafeEqual(Buffer.from(hash(password)), Buffer.from(hash(adminPassword)))) throw new ApiError(401, 'Incorrect password.')
     setSession(req, res, 'admin', null); res.json({ ok: true })
@@ -109,7 +112,7 @@ export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: s
       const team = teamRow(id), p = progress(id, input.subject), q = bank[input.subject][team.age][p.completed]
       if (!q || q.id !== input.questionId) throw new ApiError(409, 'A teammate has already advanced this subject. The latest question is now shown.')
       if (action === 'skip') {
-        if (team.skips_used >= TEAM_SKIP_LIMIT) throw new ApiError(400, 'Your team has used all available skips.')
+        if (team.skips_used >= getSettings(db).skipLimit) throw new ApiError(400, 'Your team has used all available skips.')
         db.prepare('UPDATE teams SET skips_used = skips_used + 1 WHERE id = ?').run(id)
         db.prepare('UPDATE progress SET completed = completed + 1, attempts = 0 WHERE team_id = ? AND subject = ?').run(id, input.subject)
         return { skipped: true, awarded: 0, state: snapshot(id, now) }
@@ -138,6 +141,16 @@ export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: s
     return teams.map(t => ({ ...teamPublic(t), ...teamScore(db, t.id), code: t.code, progress: Object.fromEntries(subjects.map(s => [s, { completed: progress(t.id, s).completed, total: bank[s][t.age].length }])) }))
   })))
   app.get('/api/admin/history', (_req, res) => res.json(read(() => matchHistory(db))))
+  // Settings: read any time; saved only while waiting, so a round never changes once started.
+  app.get('/api/admin/settings', (_req, res) => res.json({ settings: getSettings(db), defaults: defaultSettings }))
+  app.put('/api/admin/settings', (req, res) => {
+    const settings = settingsSchema.parse(req.body)
+    transaction(db, () => {
+      if (competitionState(db).status !== 'waiting') throw new ApiError(409, 'Settings can be changed only before the start. Reset the competition first.')
+      saveSettings(db, settings)
+    })
+    res.json({ settings, defaults: defaultSettings })
+  })
   // Roster edits catch up first, so a due snapshot precedes them. If catch-up fails
   // they fail too, rather than freeze wrong standings or leave overdue resolutions
   // to run against a roster they were not scheduled with; reset still works.
@@ -157,7 +170,7 @@ export function createApp(db: DatabaseSync, bank: QuestionBank, adminPassword: s
     const input = teamInput.parse(req.body), id = String(req.params.id)
     change(() => {
       const old = teamRow(id)
-      db.prepare('UPDATE teams SET name = ?, age = ?, code = ? WHERE id = ?').run(input.name, input.age, input.code || generateCode(), id)
+      db.prepare('UPDATE teams SET name = ?, age = ?, code = ? WHERE id = ?').run(input.name, input.age, input.code ?? old.code, id)
       if (old.age !== input.age) {
         db.prepare('UPDATE progress SET completed = 0, attempts = 0 WHERE team_id = ?').run(id)
         db.prepare('UPDATE teams SET research = 0, earned = 0, skips_used = 0 WHERE id = ?').run(id)
