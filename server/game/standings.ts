@@ -1,19 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { StandingsState } from '../../shared/domain.js'
-import { DURATION_SECONDS } from '../competition.js'
+import { durationSeconds } from '../competition.js'
+import { getSettings } from '../settings.js'
 import { transaction } from '../db.js'
-import { liveScores, playUntil, ticksDue } from './commons.js'
-export const STANDINGS_FREEZE_SECONDS = 5 * 60
+import { liveScores, playUntil, ticksDue } from './territory.js'
 const SNAPSHOT_KEY = 'standings_snapshot'
 // What bringing the game up to `now` involves, or null if nothing is due. One small
 // read, so every poll can afford it without a lock.
 function pending(db: DatabaseSync, now: number) {
   const row = db.prepare(`SELECT (SELECT value FROM config WHERE key = 'started_at') AS started, EXISTS(SELECT 1 FROM config WHERE key = ?) AS frozen,
-    (SELECT tick FROM commons_match) AS tick`).get(SNAPSHOT_KEY)!
+    (SELECT tick FROM territory_match) AS tick`).get(SNAPSHOT_KEY)!
   if (!row.started) return null
-  const startedAt = Number(row.started), cutoff = startedAt + (DURATION_SECONDS - STANDINGS_FREEZE_SECONDS) * 1000
+  const startedAt = Number(row.started), cutoff = startedAt + (durationSeconds(db) - getSettings(db).freezeMinutes * 60) * 1000
   // Without a match (an earlier minigame's round the upgrade ended) there is nothing to play.
-  const due = (at: number) => row.tick === null ? 0 : ticksDue(startedAt, at)
+  const due = (at: number) => row.tick === null ? 0 : ticksDue(db, startedAt, at)
   const work = { cutoff, done: Number(row.tick ?? 0), beforeCutoff: due(Math.min(now, cutoff)), due: due(now), freeze: !row.frozen && now >= cutoff }
   return work.due > work.done || work.freeze ? work : null
 }

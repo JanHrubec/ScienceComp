@@ -8,7 +8,7 @@ function savedLanguage(): Language {
 export const language = ref<Language>(savedLanguage())
 watch(language, value => {
   document.documentElement.lang = value
-  document.title = value === 'cs' ? 'Otázky' : 'Questions'
+  document.title = value === 'cs' ? 'Vědecká soutěž' : 'Science Competition'
   try { localStorage.setItem(storageKey, value) } catch { /* The switch still works when storage is unavailable. */ }
 }, { immediate: true })
 const czech: Record<string, string> = {
@@ -18,10 +18,7 @@ const czech: Record<string, string> = {
 
   "Questions": "Otázky",
   "Game": "Hra",
-  "Standings": "Pořadí",
-  "Research": "Výzkum",
   "Leave": "Odhlásit se",
-  "Main": "Hlavní nabídka",
   "Subjects": "Předměty",
   "Team code": "Kód týmu",
   "Joining…": "Připojování…",
@@ -52,49 +49,12 @@ const czech: Record<string, string> = {
   "Skipped": "Přeskočeno",
   "Correct": "Správně",
   "Try again": "Zkuste to znovu",
-  "Frozen for the final 5 minutes.": "Pořadí je na posledních 5 minut zmrazené.",
-  "Scores": "Skóre",
+  "Frozen for the final {n} min.": "Pořadí je na posledních {n} min zmrazené.",
   "Team": "Tým",
   "Score": "Skóre",
-  " (you)": " (vy)",
-  "Out of Research! Answer questions to refuel.": "Došel výzkum! Odpovídejte na otázky a doplňte palivo.",
-  "Hold full: sailing home to unload ({tiles} to go)": "Náklad je plný: loď pluje vyložit do přístavu (zbývá {tiles})",
-  "Sailing to a fishing ground: {tiles} to go": "Pluje k lovišti: zbývá {tiles}",
-  "Sailing: {tiles} to go": "Pluje: zbývá {tiles}",
-  "Fishing: next fish in about {seconds} s": "Loví: další ryba asi za {seconds} s",
-  "Fishing, but this ground is empty and regrows slowly.": "Loví, ale loviště je prázdné a dorůstá jen pomalu.",
-  "Idle. Tap a fishing ground on the map to send your boat.": "Kotví. Klepnutím na loviště v mapě tam pošlete svou loď.",
-  "Fishing grounds": "Loviště",
-  "Ground {count}/{max}": "Loviště {count}/{max}",
-  "Golden ground {count}/{max}": "Zlaté loviště {count}/{max}",
-  "healthy": "zdravé",
   "low": "slabé",
-  "overfished": "přelovené",
-  "crowded": "přeplněné",
-  "{points} a fish": "{points} za rybu",
-  "round trip to unload: {n} Research": "cesta vyložit a zpět: výzkum {n}",
-  "{fish} + {bonus} golden": "{fish} + {bonus} za zlaté",
-  "Fuel": "Palivo",
-  "Hold": "Náklad",
-  "Bait": "Návnada",
-  "Catch {boost}% faster; {cost} Research a fish": "Lov o {boost} % rychlejší; výzkum {cost} za rybu",
-  "Paused below {reserve} Research to keep fuel for sailing": "Pozastaveno: výzkum pod {reserve} šetří na plavbu",
-  "Sending…": "Odesílání…",
-  "Research; {cost} per tile": "výzkum; {cost} za políčko",
-  "Go to questions": "K otázkám",
-  "Map. Use the list of fishing grounds to send your boat.": "Mapa. Loď můžete poslat i ze seznamu lovišť.",
   "Leaderboard": "Průběžné pořadí",
-  "How to play": "Jak hrát",
-  "Tap a fishing ground to send your boat. It sails one tile every {seconds} s by the shortest route, and every tile burns {cost} Research: answer questions to refuel. Everyone sees every boat.": "Klepnutím na loviště tam pošlete svou loď. Pluje nejkratší cestou rychlostí jedno políčko za {seconds} s a každé políčko spálí výzkum ({cost}): palivo doplníte odpovídáním na otázky. Všichni vidí všechny lodě.",
-  "On a ground your boat fishes by itself, and the more fish the ground has, the faster it catches them. Grounds never move. Each regrows up to {fish} every {seconds} s (just one when nearly empty, none when full), so boats sharing a ground empty it fast and then all catch slowly.": "Na lovišti loď loví sama, a čím víc ryb loviště má, tím rychleji je chytá. Loviště se nehýbou. Každé doroste až o {fish} za {seconds} s (téměř prázdné jen o jednu, plné vůbec), takže lodě, které se o loviště dělí, ho rychle vyloví a pak všechny loví pomalu.",
-  "Your boat holds {fish}. When it is full it sails home to the harbour by itself to unload, then goes back, burning Research both ways. Grounds far from the harbour cost more fuel per fish.": "Do lodi se vejde {fish}. Když je plná, sama dopluje do přístavu vyložit a pak se vrátí, a výzkum spaluje oběma směry. Loviště daleko od přístavu proto stojí víc paliva na rybu.",
-  "Golden grounds lie far out. Each golden fish is worth {points}, but a golden ground holds at most {max} and regrows only {growth} every {seconds} s.": "Zlatá loviště leží daleko. Každá zlatá ryba má hodnotu {points}, ale zlaté loviště má nejvýš {max} a doroste jen o {growth} za {seconds} s.",
-  "Bait makes your boat catch {boost}% faster, but each fish caught with bait costs {cost} Research. Bait never takes you below {reserve} Research, which stays for sailing.": "S návnadou loď loví o {boost} % rychleji, ale každá ryba ulovená s návnadou stojí výzkum ({cost}). Návnada nikdy nesníží výzkum pod {reserve}; ten zůstane na plavbu.",
-  "Score: fish caught plus golden points. Unused Research is worth nothing, and being first or fastest earns nothing: look in every few minutes and decide whether to stay or move.": "Skóre: ulovené ryby plus body za zlaté ryby. Nevyužitý výzkum nemá žádnou hodnotu a být první nebo nejrychlejší nic nepřináší: podívejte se do hry každých pár minut a rozhodněte, jestli zůstat, nebo se přesunout.",
-  "Your boat is out of Research": "Vaší lodi došel výzkum",
-  "Your boat is idle": "Vaše loď kotví",
   "Time remaining: {time}": "Zbývající čas: {time}",
-  "Login": "Přihlášení",
   "Sign out": "Odhlásit se",
   "Admin password": "Heslo správce",
   "Sign in": "Přihlásit se",
@@ -121,10 +81,8 @@ const czech: Record<string, string> = {
   "No teams yet.": "Zatím žádné týmy.",
   "Reset competition…": "Resetovat soutěž…",
   "Reset the competition? This clears progress, scores and the game, and returns everyone to the waiting screen. Teams stay.": "Resetovat soutěž? Vymaže se postup, skóre i hra a všichni se vrátí na čekací obrazovku. Týmy zůstanou.",
-  "Fish caught": "Ulovené ryby",
-  "Golden points": "Body za zlaté ryby",
   "Match history (JSON)": "Historie zápasu (JSON)",
-  "Changing age category resets this team’s progress, Research, skips, score and boat. Continue?": "Změna věkové kategorie resetuje postup tohoto týmu, výzkum, přeskočení, skóre a loď. Pokračovat?",
+  "Changing age category resets this team’s progress, steps, skips, score and land. Continue?": "Změna věkové kategorie resetuje postup tohoto týmu, kroky, přeskočení, skóre a území. Pokračovat?",
   "Delete {name} and all its progress? This cannot be undone.": "Smazat tým {name} a veškerý jeho postup? Toto nelze vrátit.",
   "Cannot reach the server. Check your connection and try again.": "Server není dostupný. Zkontrolujte připojení a zkuste to znovu.",
   "Something went wrong. Try again.": "Něco se nepovedlo. Zkuste to znovu.",
@@ -146,27 +104,63 @@ const czech: Record<string, string> = {
   "That code is already used by another team.": "Tento kód už používá jiný tým.",
   "Invalid JSON request.": "Neplatný požadavek JSON.",
   "The server could not complete this request. Please try again.": "Server nemohl požadavek dokončit. Zkuste to prosím znovu.",
-  "Choose a fishing ground on the map.": "Vyberte loviště na mapě.",
-  "Choose a sea tile.": "Vyberte políčko moře.",
-  "The game has not started.": "Hra ještě nezačala."
+  "The game has not started.": "Hra ještě nezačala.",
+  "Land Grab": "Zábor území",
+  "Land": "Území",
+  "Steps": "Kroky",
+  "Board. Use the arrow buttons or arrow keys to move.": "Hrací plocha. Pohybujte se šipkami na obrazovce nebo na klávesnici.",
+  "Move": "Pohyb",
+  "Up": "Nahoru",
+  "Down": "Dolů",
+  "Left": "Doleva",
+  "Right": "Doprava",
+  "That is the edge of the board.": "Tady končí hrací plocha.",
+  "You cannot cross your own trail.": "Vlastní stopu nelze přejít.",
+  "{name} cut your trail": "{name} vám přerušil stopu",
+  "You cut the trail of {names}": "Přerušili jste stopu: {names}",
+  "+{n} land": "+{n} území",
+  "{name} took {n} cells": "{name} zabral {n} políček",
+  "Zoom": "Přiblížení",
+  "Zoom in": "Přiblížit",
+  "Zoom out": "Oddálit",
+  "Following you": "Sleduje vás",
+  "Whole board": "Celá plocha",
+  "Arrow keys or WASD, or tap a cell next to your head.": "Šipky, WASD nebo klepnutí na políčko vedle hlavy.",
+  "Scroll or + and - to zoom.": "Kolečkem nebo + a - změníte přiblížení.",
+  "Settings": "Nastavení",
+  "Changes apply when you start the game.": "Změny platí od spuštění hry.",
+  "Settings can be changed only before the start. Reset the competition first.": "Nastavení lze měnit jen před začátkem. Nejprve soutěž resetujte.",
+  "Competition": "Soutěž",
+  "Round length (minutes)": "Délka kola (minuty)",
+  "Leaderboard freezes (minutes before the end)": "Zmrazení pořadí (minuty před koncem)",
+  "Skips per team": "Přeskočení na tým",
+  "Starting steps": "Kroky na začátku",
+  "Seconds between payouts": "Sekundy mezi výplatami bodů",
+  "Points per cell of land per payout": "Body za políčko území při výplatě",
+  "Board cells per team": "Políčka plochy na tým",
+  "Booklet links": "Odkazy na příručky",
+  "No booklet": "Bez příručky",
+  "Save settings": "Uložit nastavení",
+  "Saving…": "Ukládání…",
+  "Restore defaults": "Obnovit výchozí",
+  "Settings saved": "Nastavení uloženo",
+  "The freeze must be shorter than the round.": "Zmrazení musí být kratší než kolo.",
+  "No steps left. Answer questions to earn more.": "Nemáte žádné kroky. Odpovídejte na otázky a získejte další.",
+  "Team login": "Přihlášení týmu",
+  "Another team is standing there.": "Na tom políčku stojí jiný tým.",
+  "Enter a team name.": "Zadejte název týmu.",
+  "Use 4–8 letters or numbers.": "Použijte 4–8 písmen nebo číslic.",
+  "Booklet links must start with http:// or https://.": "Odkazy na příručky musí začínat http:// nebo https://."
 }
 export function t(english: string, values: Record<string, string | number> = {}): string {
   const text = language.value === 'cs' ? czech[english] ?? english : english
   return text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 }
+// "10 Steps", with Czech plural forms: 1 krok, 2–4 kroky, 0 and 5+ kroků, fractions kroku.
+export function stepsLabel(n: number): string {
+  if (language.value !== 'cs') return t('Steps')
+  const a = Math.abs(n)
+  return !Number.isInteger(a) ? 'Kroku' : a === 1 ? 'Krok' : a >= 2 && a <= 4 ? 'Kroky' : 'Kroků'
+}
 const czechSubjects: Record<Subject, string> = { physics: 'Fyzika', 'computer-science': 'Informatika', biology: 'Biologie', chemistry: 'Chemie', ess: 'ESS', math: 'Matematika' }
 export const subjectLabel = (subject: Subject) => language.value === 'cs' ? czechSubjects[subject] : subjectNames[subject]
-// Czech needs the accusative after verbs such as "catch" (1 rybu, 2 ryby, 5 ryb).
-export function fish(count: number, accusative = false): string {
-  if (language.value === 'en') return `${count} fish`
-  return `${count} ${count === 1 ? (accusative ? 'rybu' : 'ryba') : count >= 2 && count <= 4 ? 'ryby' : 'ryb'}`
-}
-// English has one plural; Czech has two (1 políčko, 2 políčka, 5 políček).
-export function tiles(count: number): string {
-  if (language.value === 'en') return `${count} ${count === 1 ? 'tile' : 'tiles'}`
-  return `${count} ${count === 1 ? 'políčko' : count >= 2 && count <= 4 ? 'políčka' : 'políček'}`
-}
-export function points(count: number): string {
-  if (language.value === 'en') return `${count} ${count === 1 ? 'point' : 'points'}`
-  return `${count} ${count === 1 ? 'bod' : count >= 2 && count <= 4 ? 'body' : 'bodů'}`
-}

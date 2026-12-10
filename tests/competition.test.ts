@@ -8,8 +8,9 @@ import { answerReward } from '../shared/scoring.js'
 import { createApp } from '../server/app.js'
 import { openDatabase } from '../server/db.js'
 import { loadQuestions, isCorrect, parseNumber, publicQuestion, type Question } from '../server/questions.js'
-import { TEAM_SKIP_LIMIT, subjects, ages, type TeamState, type AdminTeam, type CompetitionState } from '../shared/domain.js'
-import { distance, type GameMap, type MatchState } from '../server/game/rules.js'
+import { subjects, ages, type TeamState, type AdminTeam, type CompetitionState, type Settings } from '../shared/domain.js'
+import { defaultSettings } from '../server/settings.js'
+const TEAM_SKIP_LIMIT = defaultSettings.skipLimit
 const bank = loadQuestions('./questions')
 const answerFor = (q: Question) => q.type === 'multiple-choice' ? String(q.correctIndex) : q.type === 'text' ? q.acceptedAnswers[0] : String(q.numericAnswer)
 async function serve(db: DatabaseSync) {
@@ -22,15 +23,9 @@ async function serve(db: DatabaseSync) {
   }
   return { call, close: () => new Promise<void>(resolve => server.close(() => resolve())) }
 }
-// Pins the match clock halfway through tick `ticks` (2 s each), so a test step never crosses a tick.
-const atTick = (db: DatabaseSync, ticks: number) => { const startedAt = Date.now() - ticks * 2000 - 1000; db.prepare("UPDATE config SET value = ? WHERE key = 'started_at'").run(String(startedAt)); return startedAt }
-// Rewrites the stored match, for scenarios the random map would not set up.
-function edit(db: DatabaseSync, change: (state: MatchState) => void) {
-  const state = JSON.parse(String(db.prepare('SELECT state FROM commons_match').get()!.state)) as MatchState
-  change(state); db.prepare('UPDATE commons_match SET state = ?').run(JSON.stringify(state))
-}
-interface History { samples: { tick: number; teams: { id: string; fish: number; bonus: number }[] }[]; orders: { tick: number; team: string; bait?: boolean }[] }
-const scoreAt = (history: History, tick: number) => Object.fromEntries(history.samples.find(s => s.tick === tick)!.teams.map(t => [t.id, t.fish + t.bonus]))
+// Pins the match clock halfway through tick `ticks` (5 s each), so a test step never crosses a tick.
+const atTick = (db: DatabaseSync, ticks: number) => { const startedAt = Date.now() - ticks * 5000 - 2500; db.prepare("UPDATE config SET value = ? WHERE key = 'started_at'").run(String(startedAt)); return startedAt }
+interface History { moves: { tick: number; team: string; dir: string; steps: number; captured: number; cut: string[] }[] }
 // Records every transaction started on this connection.
 function transactions(db: DatabaseSync) {
   const begins: string[] = [], exec = db.exec.bind(db)
@@ -120,10 +115,10 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert.equal((await request('/admin/start', a.cookie, {})).status, 401)
     assert.equal((await request('/team/answer', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][0].id, answer: answerFor(bank.physics['11–13'][0]) })).status, 409)
     assert.equal((await request('/team/skip', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][0].id })).status, 409)
-    assert.equal((await request('/team/game/order', a.cookie, { school: 1 })).status, 409)
-    // The map is made when the match starts, from the roster at that moment.
-    assert.equal(a.body.game.map, null)
-    assert.deepEqual(a.body.game.clock, { tick: 0, total: 1800 })
+    assert.equal((await request('/team/game/order', a.cookie, { dir: 'up' })).status, 409)
+    // The board is made when the match starts.
+    assert.equal(a.body.game.board, null)
+    assert.deepEqual(a.body.game.clock, { tick: 0, total: 720 })
     const starts = await Promise.all([request<CompetitionState>('/admin/start', admin, {}), request<CompetitionState>('/admin/start', admin, {})])
     assert.deepEqual(starts.map(r => r.status).sort(), [200, 409])
     const clock = (await request<CompetitionState>('/competition')).body
@@ -178,49 +173,24 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert.equal((await request('/team/skip', b.cookie, { subject: 'ess', questionId: afterSkips.progress.ess.question!.id })).status, 400)
     current = (await request<TeamState>('/team/state', a.cookie)).body
     assert.equal(current.team.research, 45)
-    // A fresh map: a fishing ground per team plus two, one golden ground, and both boats in the harbour.
-    const game = current.game, map = game.map!, harbour = map.harbour
-    assert(map.land.length === map.height && map.land.every(row => row.length === map.width))
-    assert.deepEqual([game.schools.length, game.schools.filter(s => s.golden).length], [5, 1])
-    assert(game.schools.every(s => s.home === distance(map as GameMap, s, harbour)))
-    assert.deepEqual(game.boats.map(b => [b.name, b.x, b.y, b.target, b.route]), [['Older Team', harbour.x, harbour.y, null, []], ['Photon Pigeons', harbour.x, harbour.y, null, []]])
-    const land = map.land.flatMap((row, y) => [...row].flatMap((cell, x) => cell === '#' ? [{ x, y }] : []))[0]!
-    for (const bad of [{ x: -1, y: 0 }, { x: map.width, y: 0 }, land, { x: 0, y: 0, school: 1 }, {}, { boat: 1, ground: 0 }]) assert.equal((await request('/team/game/order', a.cookie, bad)).status, 400, JSON.stringify(bad))
-    assert.deepEqual(await request('/team/game/order', a.cookie, { school: 999 }).then(r => [r.status, r.body.error]), [409, 'Choose a fishing ground on the map.'])
-    assert.equal((await request('/team/game/order', a.cookie, { bait: 'yes' })).status, 400)
-    // The bait switch is private and stays until changed.
-    assert.deepEqual((await request<TeamState>('/team/game/order', a.cookie, { bait: true })).body.game.own, { fish: 0, bonus: 0, hauling: 0, hold: 0, bait: true })
-    assert.equal((await request<TeamState>('/team/game/order', a.cookie, { bait: false })).body.game.own.bait, false)
-    // Photon Pigeons head for the farthest ground; Older Team, without Research, for the nearest ordinary one.
-    const far = [...game.schools].sort((x, y) => y.sail - x.sail)[0]!, near = game.schools.filter(s => !s.golden).sort((x, y) => x.sail - y.sail)[0]!
+    // A fresh board: each team has a 3 × 3 home, its head in the middle, and a mascot.
+    const board = current.game.board!, home = board.heads[create.body.id]!
+    const slot = (id: string) => current.game.players.findIndex(p => p.team === id)
+    assert.deepEqual([create.body.id, other.body.id].map(id => board.owner.filter(o => o === slot(id)).length), [9, 9])
+    assert.deepEqual(current.game.players.map(p => [p.name, p.mascot, p.land]), [['Older Team', '🐸', 9], ['Photon Pigeons', '🦊', 9]])
+    for (const bad of [{ dir: 'north' }, {}, { x: 0, y: 0 }, { dir: 'up', steps: 0 }, { dir: 'up', steps: 31 }, { dir: 'up', z: 1 }]) assert.equal((await request('/team/game/order', a.cookie, bad)).status, 400, JSON.stringify(bad))
+    assert.deepEqual(await request('/team/game/order', c.cookie, { dir: 'up' }).then(r => [r.status, r.body.error]), [409, 'No steps left. Answer questions to earn more.'])
+    // A dash north stops at the edge, paying 1 Research a step actually taken.
     atTick(db, 0)
-    const sent = (await request<TeamState>('/team/game/order', a.cookie, { school: far.id })).body.game.boats.find(boat => boat.team === create.body.id)!
-    assert.deepEqual([sent.target, sent.route.length], [{ school: far.id }, far.sail])
-    // The next three tiles, for drawing the boat moving between polls.
-    assert.deepEqual(sent.ahead, sent.route.slice(0, 3))
-    assert.equal((await request('/team/game/order', c.cookie, { school: near.id })).status, 200)
-    // Every boat, order and route is public; Research, scores, catch meter, hold and bait are not.
-    const observed = (await request<TeamState>('/team/state', c.cookie)).body.game
-    assert.deepEqual(observed.boats.find(boat => boat.team === create.body.id)!.route, sent.route)
-    assert(!/research|spent|fish|bonus|hauling|hold|bait/.test(JSON.stringify(observed.boats)))
-    // Without Research the Older Team's boat will not move, and its lookahead says so.
-    assert.deepEqual(observed.boats.find(boat => boat.team === other.body.id)!.ahead, [harbour, harbour, harbour])
-    // Three ticks on, concurrent reads play them exactly once: three tiles sailed, three Research burnt.
-    atTick(db, 3)
+    const dashed = (await request<TeamState>('/team/game/order', a.cookie, { dir: 'up', steps: 30 })).body
+    assert.deepEqual([dashed.game.board!.heads[create.body.id], dashed.team.research], [{ x: home.x, y: 0 }, 45 - home.y])
+    assert.deepEqual(await request('/team/game/order', a.cookie, { dir: 'up' }).then(r => [r.status, r.body.error]), [409, 'That is the edge of the board.'])
+    // Concurrent reads play each tick once: 9 cells of land pay 9 points a tick.
+    atTick(db, 13)
     const reads = await Promise.all([a, b, c, a, c].map(device => request<TeamState>('/team/state', device.cookie)))
-    assert(reads.every(r => r.body.game.clock.tick === 3))
-    const sailing = reads[0]!.body.game.boats.find(boat => boat.team === create.body.id)!
-    assert.deepEqual([sailing.x, sailing.y, sailing.route.length], [sent.route[2]!.x, sent.route[2]!.y, far.sail - 3])
-    assert.equal(reads[0]!.body.team.research, 42)
-    const waiting = reads[2]!.body.game.boats.find(boat => boat.team === other.body.id)!
-    assert.deepEqual([waiting.x, waiting.y, reads[2]!.body.team.research], [harbour.x, harbour.y, 0])
-    // Parked on a full ground of 20 fish, the boat lands a fish after four ticks there; the fifth puts 19 on its meter.
-    edit(db, state => { Object.assign(state.boats.find(boat => boat.team === create.body.id)!, { x: near.x, y: near.y, target: { school: near.id } }) })
-    atTick(db, 8)
-    const fished = (await request<TeamState>('/team/state', b.cookie)).body
-    assert.deepEqual(fished.game.own, { fish: 1, bonus: 0, hauling: 19, hold: 1, bait: false })
-    assert.deepEqual(fished.standings.teams.map(t => t.score), [1, 0])
-    assert.equal((await request<AdminTeam[]>('/admin/teams', admin)).body.find(t => t.id === create.body.id)!.score, 1)
+    assert(reads.every(r => r.body.game.clock.tick === 13))
+    assert.deepEqual([reads[0]!.body.game.own.score, reads[2]!.body.game.own.score], [117, 117])
+    assert.equal((await request<AdminTeam[]>('/admin/teams', admin)).body.find(t => t.id === create.body.id)!.score, 117)
     const saved = (await request<TeamState>('/team/state', a.cookie)).body
     await close(); db.close(); db = openDatabase(path); server = createApp(db, bank, 'test-password').listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve)); base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`
     const restored = (await request<TeamState>('/team/state', a.cookie)).body
@@ -235,15 +205,12 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert(subjects.every(subject => atEnd.progress[subject].question === null))
     assert.equal((await answer('physics', bank.physics['11–13'][4])).status, 409)
     assert.equal((await request('/team/skip', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][4].id })).status, 409)
-    assert.equal((await request('/team/game/order', a.cookie, { school: near.id })).status, 409)
+    assert.equal((await request('/team/game/order', a.cookie, { dir: 'down' })).status, 409)
     assert.equal((await request('/admin/start', admin, {})).status, 409)
-    // The last tick runs at the deadline; the history samples every minute and keeps every order.
-    assert.equal(atEnd.game.clock.tick, 1800)
+    // The last tick runs at the deadline; the history keeps every move.
+    assert.equal(atEnd.game.clock.tick, 720)
     const history = (await request<History>('/admin/history', admin)).body
-    assert.deepEqual(history.samples.map(s => s.tick), Array.from({ length: 60 }, (_, i) => (i + 1) * 30))
-    assert.equal(scoreAt(history, 1800)[create.body.id], atEnd.game.own.fish + atEnd.game.own.bonus)
-    // Bait switches count as orders too, for calibrating how often teams look in.
-    assert.deepEqual(history.orders.map(o => [o.team, 'bait' in o]), [[create.body.id, true], [create.body.id, true], [create.body.id, false], [other.body.id, false]])
+    assert.deepEqual(history.moves.map(o => [o.team, o.dir, o.steps]), [[create.body.id, 'up', home.y]])
     assert.equal((await request('/admin/history', a.cookie)).status, 401)
     assert.equal((await request<TeamState>('/team/state', a.cookie)).body.team.research, atEnd.team.research)
     // No typed confirmation: the admin screen asks before it sends the reset.
@@ -252,13 +219,13 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert.equal(reset.competition.status, 'waiting'); assert.equal(reset.competition.startedAt, null)
     assert.equal(reset.team.research, 0); assert.equal(reset.team.earned, 0); assert.equal(reset.team.skipsUsed, 0)
     assert(subjects.every(s => reset.progress[s].completed === 0))
-    assert.deepEqual([reset.game.map, reset.game.clock.tick, reset.game.schools, reset.game.boats], [null, 0, [], []])
-    assert.deepEqual(reset.game.own, { fish: 0, bonus: 0, hauling: 0, hold: 0, bait: false })
+    assert.deepEqual([reset.game.board, reset.game.clock.tick], [null, 0])
+    assert.deepEqual(reset.game.own, { score: 0, land: 0 })
     assert(reset.standings.teams.every(team => team.score === 0))
-    assert.equal((await request<History>('/admin/history', admin)).body.samples.length, 0)
+    assert.equal((await request<History>('/admin/history', admin)).body.moves.length, 0)
     await request(`/admin/teams/${create.body.id}`, admin, {}, 'DELETE')
     assert.equal((await request('/team/state', a.cookie)).status, 401)
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM commons_teams WHERE team_id = ?').get(create.body.id)!.n, 0)
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM territory_teams WHERE team_id = ?').get(create.body.id)!.n, 0)
   } finally { await close(); db.close(); rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -421,38 +388,31 @@ test('standings freeze before the first post-cutoff action, persist across resta
     const b = (await call('/team/login', '', { code: 'BBBB' })).cookie
     await call('/admin/start', admin, {})
     db.exec('UPDATE teams SET research = 100000')
-    // Each team's boat sits on its own ground, deep enough to fish all match (between trips home to unload).
-    edit(db, state => state.schools.slice(0, 2).forEach((school, i) => { school.fish = 10_000; Object.assign(state.boats.find(boat => boat.team === [aId, bId][i])!, { x: school.x, y: school.y, target: { school: school.id } }) }))
+    // Each team holds its 9-cell home from the start: 9 points a tick.
     atTick(db, 30)
     const before = (await call('/team/state', a)).data as TeamState
     assert.equal(before.standings.frozenAt, null)
-    assert(before.standings.teams.every(t => t.score > 0))
-    // Jump past the cutoff (55:00, tick 1650) to tick 1710 with no request in between.
-    // The first request is an order: ticks up to 1650 count towards the frozen
-    // standings, the rest only towards the live scores. All of that, and the order
-    // itself, happen in one transaction.
-    const begins = transactions(db), start = atTick(db, 1710)
-    const after = (await call('/team/game/order', a, { school: before.game.schools[2]!.id })).data as TeamState
+    assert.deepEqual(before.standings.teams.map(t => t.score), [270, 270])
+    // Jump past the cutoff (55:00, tick 660) to tick 684 with no request in between.
+    // The first request is a move (one step, still at home): ticks up to 660 count towards
+    // the frozen standings, the rest only towards the live scores. All of that, and the
+    // move itself, happen in one transaction.
+    const begins = transactions(db), start = atTick(db, 684)
+    const after = (await call('/team/game/order', a, { dir: 'up' })).data as TeamState
     assert.equal(begins.length, 1)
     assert.equal(after.standings.frozenAt, start + 55 * 60 * 1000)
-    assert.equal(after.game.clock.tick, 1710)
-    const history = (await call('/admin/history', admin)).data as History
-    assert.deepEqual(Object.fromEntries(after.standings.teams.map(t => [t.id, t.score])), scoreAt(history, 1650))
-    // Alpha kept fishing after the cutoff; the order just given has not moved it yet.
-    assert(scoreAt(history, 1650)[aId]! < after.game.own.fish + after.game.own.bonus)
-    assert.equal(after.game.own.fish + after.game.own.bonus, scoreAt(history, 1710)[aId])
-    atTick(db, 1800)
+    assert.deepEqual([after.game.clock.tick, after.game.own.score], [684, 684 * 9])
+    assert.deepEqual(after.standings.teams.map(t => t.score), [660 * 9, 660 * 9])
+    atTick(db, 720)
     const later = (await call('/team/state', a)).data as TeamState
-    assert.deepEqual([later.game.clock.tick, later.standings], [1800, after.standings])
-    const adminTeams = (await call('/admin/teams', admin)).data as AdminTeam[]
-    const final = scoreAt((await call('/admin/history', admin)).data as History, 1800)
-    assert.deepEqual(adminTeams.map(t => t.score), [final[aId], final[bId]])
+    assert.deepEqual([later.game.clock.tick, later.standings], [720, after.standings])
+    assert.deepEqual(((await call('/admin/teams', admin)).data as AdminTeam[]).map(t => t.score), [720 * 9, 720 * 9])
     await close(); db.close(); db = openDatabase(path)
     server = createApp(db, bank, 'test-password').listen(0, '127.0.0.1')
     await new Promise<void>(resolve => server.once('listening', resolve))
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`
     const freshLogin = (await call('/team/login', '', { code: 'AAAA' })).data as TeamState
-    assert.deepEqual([freshLogin.standings, freshLogin.game.clock.tick], [after.standings, 1800])
+    assert.deepEqual([freshLogin.standings, freshLogin.game.clock.tick], [after.standings, 720])
     await call(`/admin/teams/${bId}`, admin, { name: 'Renamed', age: '11–13', code: 'BBBB' }, 'PUT')
     await call(`/admin/teams/${bId}`, admin, {}, 'DELETE')
     assert.deepEqual(((await call('/team/state', a)).data as TeamState).standings, after.standings)
@@ -461,21 +421,9 @@ test('standings freeze before the first post-cutoff action, persist across resta
     assert.equal(reset.standings.frozenAt, null)
     assert.deepEqual(reset.standings.teams.map(t => t.score), [0])
     await call('/admin/start', admin, {})
-    // One team now: three ordinary grounds and a golden one, and the starting Research.
+    // One team now: the smallest board (23 × 16), and the starting Research.
     const started = (await call('/team/state', a)).data as TeamState
-    assert.deepEqual([started.game.schools.length, started.team.research], [4, 10])
-    // Without Research the boat stays in the harbour.
-    db.exec('UPDATE teams SET research = 0')
-    atTick(db, 0)
-    const target = started.game.schools[0]!
-    await call('/team/game/order', a, { school: target.id })
-    atTick(db, 2)
-    const stuck = ((await call('/team/state', a)).data as TeamState).game.boats[0]!
-    assert.deepEqual([stuck.x, stuck.y], [started.game.map!.harbour.x, started.game.map!.harbour.y])
-    db.exec('UPDATE teams SET research = 1')
-    atTick(db, 4)
-    const moved = ((await call('/team/state', a)).data as TeamState)
-    assert.deepEqual([moved.game.boats[0]!.route.length, moved.team.research], [target.sail - 1, 0])
+    assert.deepEqual([started.game.board!.width, started.game.board!.height, started.team.research], [23, 16, 10])
   } finally { await close(); db.close(); rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -487,7 +435,7 @@ test('reset needs no catch-up, so it also recovers a match that cannot be played
     const team = (await call('/team/login', '', { code: 'AAAA' })).cookie
     await call('/admin/start', admin, {})
     // The stored match is corrupt, and the match is over with every tick due.
-    db.exec("UPDATE commons_match SET state = '{'")
+    db.exec("UPDATE territory_match SET state = '{'")
     db.prepare("UPDATE config SET value = ? WHERE key = 'started_at'").run(String(Date.now() - 3_600_001))
     const log = console.error
     console.error = () => {}
@@ -499,10 +447,10 @@ test('reset needs no catch-up, so it also recovers a match that cannot be played
     } finally { console.error = log }
     assert.equal((await call('/admin/reset', admin, {})).status, 200)
     const reset = (await call<TeamState>('/team/state', team)).body
-    assert.deepEqual([reset.competition.status, reset.game.clock.tick, reset.game.map], ['waiting', 0, null])
-    assert.equal((await call<History>('/admin/history', admin)).body.samples.length, 0)
+    assert.deepEqual([reset.competition.status, reset.game.clock.tick, reset.game.board], ['waiting', 0, null])
+    assert.equal((await call<History>('/admin/history', admin)).body.moves.length, 0)
     await call('/admin/start', admin, {})
-    assert.deepEqual((await call<TeamState>('/team/state', team)).body.game.schools.map(s => s.fish), [5, 20, 20, 20])
+    assert.equal((await call<TeamState>('/team/state', team)).body.game.own.land, 9)
   } finally { await close(); db.close() }
 })
 
@@ -518,9 +466,6 @@ test('a poll takes no write lock unless the game is due, and each request catche
     const team = (await call('/team/login', '', { code: 'AAAA' })).cookie
     await call('/admin/start', admin, {})
     db.exec('UPDATE teams SET research = 100000')
-    // The boat fishes a ground deep enough for the whole match (between trips home to unload).
-    let own = 0
-    edit(db, state => { const school = state.schools[0]!; own = school.id; school.fish = 10_000; Object.assign(state.boats[0]!, { x: school.x, y: school.y, target: { school: school.id } }) })
     const reads = [['/team/state', team], ['/admin/teams', admin], ['/admin/history', admin]]
     // While another connection holds the write lock, polls with nothing due still answer.
     atTick(db, 0)
@@ -536,27 +481,62 @@ test('a poll takes no write lock unless the game is due, and each request catche
     // A change catches up and applies in that same single transaction.
     atTick(db, 2)
     taken = begins.length
-    assert.equal((await call<TeamState>('/team/game/order', team, { school: own })).body.game.clock.tick, 2)
+    assert.equal((await call<TeamState>('/team/game/order', team, { dir: 'up' })).body.game.clock.tick, 2)
     assert.equal(begins.length, taken + 1)
-    // Past the cutoff (55:00, tick 1650) to tick 1710, one read plays up to 1650,
-    // freezes the standings, then plays on.
-    atTick(db, 1710)
+    // Past the cutoff (55:00, tick 660) to tick 684, one read plays up to 660,
+    // freezes the standings, then plays on. The 9-cell home pays 9 a tick.
+    atTick(db, 684)
     taken = begins.length
     const late = (await call<TeamState>('/team/state', team)).body
     assert.equal(begins.length, taken + 1)
-    const history = (await call<History>('/admin/history', admin)).body, id = late.team.id
-    assert.equal(late.game.clock.tick, 1710)
-    assert.notEqual(scoreAt(history, 1650)[id], scoreAt(history, 1710)[id])
-    assert.deepEqual(late.standings.teams.map(t => t.score), [scoreAt(history, 1650)[id]])
-    assert.equal(late.game.own.fish + late.game.own.bonus, scoreAt(history, 1710)[id])
+    assert.deepEqual([late.game.clock.tick, late.game.own.score, late.standings.teams.map(t => t.score)], [684, 684 * 9, [660 * 9]])
   } finally { await close(); other.close(); db.close(); rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('the login limit counts only failed attempts, so a class behind one IP can all sign in', async () => {
+test('settings save only while waiting, apply to the round, and survive a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'settings-')), path = join(dir, 'test.sqlite')
+  let db = openDatabase(path), server = await serve(db)
+  try {
+    const admin = (await server.call('/admin/login', '', { password: 'test-password' })).cookie
+    assert.equal((await server.call('/admin/settings')).status, 401)
+    assert.deepEqual((await server.call<{ settings: Settings }>('/admin/settings', admin)).body.settings, defaultSettings)
+    const changed: Settings = { ...defaultSettings, durationMinutes: 30, skipLimit: 7, game: { ...defaultSettings.game, startingResearch: 25 }, booklets: { ...defaultSettings.booklets, ess: 'https://example.org/ess.pdf' } }
+    for (const bad of [{ ...changed, freezeMinutes: 30 }, { ...changed, skipLimit: -1 }, { ...changed, booklets: { ...changed.booklets, ess: 'not a link' } }, { ...changed, extra: 1 }]) assert.equal((await server.call('/admin/settings', admin, bad, 'PUT')).status, 400)
+    assert.equal((await server.call('/admin/settings', admin, changed, 'PUT')).status, 200)
+    const clock = (await server.call<CompetitionState>('/competition')).body
+    assert.deepEqual([clock.durationSeconds, clock.skipLimit, clock.booklets.ess], [1800, 7, 'https://example.org/ess.pdf'])
+    await server.call('/admin/teams', admin, { name: 'Alpha', age: '11–13', code: 'AAAA' })
+    await server.call('/admin/start', admin, {})
+    const team = (await server.call<TeamState>('/team/login', '', { code: 'AAAA' })).body
+    assert.deepEqual([team.team.research, team.game.clock.total], [25, 360])
+    assert.deepEqual(await server.call('/admin/settings', admin, defaultSettings, 'PUT').then(r => [r.status, r.body.error]), [409, 'Settings can be changed only before the start. Reset the competition first.'])
+    await server.close(); db.close(); db = openDatabase(path); server = await serve(db)
+    const again = (await server.call('/admin/login', '', { password: 'test-password' })).cookie
+    assert.deepEqual((await server.call<{ settings: Settings }>('/admin/settings', again)).body.settings, changed)
+    await server.call('/admin/reset', again, {})
+    assert.equal((await server.call('/admin/settings', again, defaultSettings, 'PUT')).status, 200)
+  } finally { await server.close(); db.close(); rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the login limit counts only failed attempts, and wrong team codes never lock out the admin', async () => {
   const db = openDatabase(':memory:'), { call, close } = await serve(db)
   try {
     for (let i = 0; i < 61; i++) assert.equal((await call('/admin/login', '', { password: 'test-password' })).status, 200)
     for (let i = 0; i < 60; i++) assert.equal((await call('/team/login', '', { code: 'NOPE' })).status, 401)
-    assert.equal((await call('/admin/login', '', { password: 'test-password' })).status, 429)
+    assert.equal((await call('/team/login', '', { code: 'NOPE' })).status, 429)
+    assert.equal((await call('/admin/login', '', { password: 'test-password' })).status, 200)
+  } finally { await close(); db.close() }
+})
+
+test('editing a team without a code keeps its code, and booklet links must be web links', async () => {
+  const db = openDatabase(':memory:'), { call, close } = await serve(db)
+  try {
+    const admin = (await call('/admin/login', '', { password: 'test-password' })).cookie
+    const { id } = (await call<{ id: string }>('/admin/teams', admin, { name: 'Owls', age: '11–13', code: 'OWLS' })).body
+    assert.equal((await call(`/admin/teams/${id}`, admin, { name: 'Night Owls', age: '14–16' }, 'PUT')).status, 200)
+    assert.equal((await call('/team/login', '', { code: 'OWLS' })).status, 200)
+    const { settings } = (await call<{ settings: Settings }>('/admin/settings', admin)).body
+    const bad = await call('/admin/settings', admin, { ...settings, booklets: { ...settings.booklets, physics: 'javascript:alert(1)' } }, 'PUT')
+    assert.equal(bad.status, 400)
   } finally { await close(); db.close() }
 })
