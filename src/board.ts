@@ -4,9 +4,9 @@
 // It only draws: the game state comes from the component, and taps go back to it.
 import { Application, Color, Container, Graphics, Text } from 'pixi.js'
 import type { GameState } from '../shared/domain'
-import type { Board } from '../shared/territory'
+import { threatsTo, type Board } from '../shared/territory'
 type Player = GameState['players'][number]
-export interface View { board: Board; players: Map<string, Player>; me: string }
+export interface View { board: Board; players: Map<string, Player>; me: string; route: number[] }
 
 const PAPER = 0xf3f8fb, INK = 0x1f2933, GRID = 0xdfe7ec
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -124,11 +124,12 @@ export function createBoard(host: HTMLElement, onTap: (cell: number) => void, on
     // A trail is a translucent ribbon along its path: a square in each trail cell, and a bridge
     // between each pair of consecutive cells, starting from the land cell it left.
     trails.clear()
+    const threats = threatsTo(board, me)
     for (const [team, path] of Object.entries(board.paths)) {
       const p = players.get(team)
       if (!p) continue
-      // Your trail stands out; rivals' trails stay faint.
-      const fill = { color: colour(p.color), alpha: team === me ? 0.75 : 0.35 }, x = (i: number) => (i % w) * c, y = (i: number) => Math.floor(i / w) * c
+      // Your trail stands out, and so does a rival's that threatens you, which is worth cutting; the rest stay faint.
+      const fill = { color: colour(p.color), alpha: team === me || threats.includes(team) ? 0.75 : 0.35 }, x = (i: number) => (i % w) * c, y = (i: number) => Math.floor(i / w) * c
       path.forEach((i, k) => {
         if (k === 0) return
         trails.rect(x(i) + c * 0.2, y(i) + c * 0.2, c * 0.6, c * 0.6).fill(fill)
@@ -138,6 +139,12 @@ export function createBoard(host: HTMLElement, onTap: (cell: number) => void, on
         if (dy) trails.rect(x(i) + c * 0.2, dy > 0 ? y(i) - (land ? 0 : c * 0.2) : y(i) + c * 0.8, c * 0.6, land ? c * 0.2 : c * 0.4).fill(fill)
       })
     }
+    // Your planned route: a dot in each cell still to walk, and a ring where it ends.
+    view.route.forEach((i, k) => {
+      const x = (i % w + 0.5) * c, y = (Math.floor(i / w) + 0.5) * c, last = k === view!.route.length - 1
+      trails.circle(x, y, last ? c * 0.3 : c * 0.14).fill({ color: INK, alpha: last ? 0.25 : 0.7 })
+      if (last) trails.circle(x, y, c * 0.3).stroke({ width: Math.max(2, px(c * 0.1)), color: INK })
+    })
     // Trail cells without a path (boards saved before paths existed) still show, as plain squares.
     const pathed = new Set(Object.values(board.paths).flat())
     board.trail.forEach((team, i) => {
@@ -199,6 +206,14 @@ export function createBoard(host: HTMLElement, onTap: (cell: number) => void, on
       h.name.x = px(Math.min(Math.max(h.box.x - h.name.width / 2, -edge), right - h.name.width))
       h.name.y = px(h.above ? gy - cell * 0.6 - h.name.height : gy + cell * 0.6)
     }
+    // A name that would overlap one already shown hides; yours and a hovered one go first and always show.
+    const shown: { x: number; y: number; w: number; h: number }[] = [], first = (h: { team: string; hovered: boolean }) => h.team === view!.me || h.hovered
+    for (const h of [...heads.values()].sort((a, b) => Number(first(b)) - Number(first(a)))) {
+      if (!h.name.visible) continue
+      const r = { x: h.name.x, y: h.name.y, w: h.name.width, h: h.name.height }
+      if (!first(h) && shown.some(s => r.x < s.x + s.w && s.x < r.x + r.w && r.y < s.y + s.h && s.y < r.y + r.h)) h.name.visible = false
+      else shown.push(r)
+    }
     pops.clear()
     let settled = false
     for (const [i, p] of popping) {
@@ -224,12 +239,9 @@ export function createBoard(host: HTMLElement, onTap: (cell: number) => void, on
   function drawHover() {
     hover.clear()
     if (!view || hovered < 0) { if (ready) app.stage.cursor = 'default'; for (const h of heads.values()) h.hovered = false; return }
-    const { board, me } = view, head = board.heads[me], w = board.width, x = hovered % w, y = Math.floor(hovered / w)
+    const { board } = view, w = board.width, x = hovered % w, y = Math.floor(hovered / w)
     for (const [team, h] of heads) h.hovered = board.heads[team]?.x === x && board.heads[team]?.y === y
-    // Only the four cells next to your head can be tapped, so only they light up.
-    const tappable = !!head && Math.abs(x - head.x) + Math.abs(y - head.y) === 1
-    app.stage.cursor = tappable ? 'pointer' : 'default'
-    if (!tappable) return
+    app.stage.cursor = 'pointer'
     hover.rect(x * cell + 1, y * cell + 1, cell - 2, cell - 2).stroke({ width: 2, color: INK, alpha: 0.7 })
   }
 

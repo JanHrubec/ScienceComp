@@ -8,12 +8,12 @@ export interface PublicQuestion { cs: { prompt: string; choices?: string[] }; id
 export interface QuestionProgress { completed: number; total: number; attempts: number; question: PublicQuestion | null }
 export interface Team { id: string; name: string; age: AgeCategory; research: number; earned: number; skipsUsed: number; color: string }
 export interface Tile { x: number; y: number }
-// Land Grab: move your head `steps` cells (default 1) in a direction.
-export type GameOrder = { dir: 'up' | 'down' | 'left' | 'right'; steps?: number }
+// Land Grab: extend your team's route to a cell, or clear it.
+export type GameOrder = { to: Tile } | { stop: true }
 // Team mascots, given out in roster order (sorted by name).
 export const mascots = ['🐸', '🦊', '🐼', '🐙', '🦄', '🐝', '🐧', '🦖', '🐯', '🐨', '🦉', '🐳', '🦀', '🐌', '🦩', '🐷', '🐢', '🦁', '🐰', '🦔', '🐬', '🦜', '🐞', '🐮']
 export interface GameState {
-  rules: { tickSeconds: number; tileValue: number }
+  rules: { tickSeconds: number; landPointsPerMinute: number }
   clock: { tick: number; total: number }
   // Row-major cells: `owner` is whose land, `trail` whose trail, each as an index into `players`
   // (-1 for none), which keeps the payload small with 20 teams; `heads` by team id;
@@ -23,7 +23,8 @@ export interface GameState {
   players: { team: string; name: string; color: string; mascot: string; land: number }[]
   // Recent captures and cuts, oldest first.
   events: { id: number; team: string; captured: number; cut: string[] }[]
-  own: { score: number; land: number }
+  // `route`: the cells your head will walk next; rivals never see it.
+  own: { score: number; land: number; route: number[] }
 }
 export interface StandingsState {
   frozenAt: number | null
@@ -45,6 +46,6 @@ export interface Settings {
   durationMinutes: number
   freezeMinutes: number
   skipLimit: number
-  game: { tickSeconds: number; tileValue: number; tilesPerTeam: number; startingResearch: number }
+  game: { tickSeconds: number; landPointsPerMinute: number; tilesPerTeam: number; startingResearch: number }
   booklets: Record<Subject, string>
 }
