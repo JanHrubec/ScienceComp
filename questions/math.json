@@ -25,12 +25,12 @@
         "reward": 10
       },
       {
-        "id": "math-11-02",
+        "id": "math-11-21",
         "type": "numerical",
-        "prompt": "Calculate 8 + 12 ÷ 4 × 2 − 3, following the usual order of operations.",
-        "numericAnswer": 11,
+        "prompt": "Tickets cost €8 for an adult and €5 for a child. A group of 9 people paid €57 in total. How many adults were in the group?",
+        "numericAnswer": 4,
         "cs": {
-          "prompt": "Vypočítejte 8 + 12 : 4 · 2 − 3 podle obvyklého pořadí operací."
+          "prompt": "Vstupenka stojí 8 € pro dospělého a 5 € pro dítě. Skupina 9 lidí zaplatila celkem 57 €. Kolik dospělých bylo ve skupině?"
         },
         "reward": 10
       },
@@ -57,18 +57,12 @@
         "reward": 10
       },
       {
-        "id": "math-11-04",
-        "type": "text",
-        "prompt": "Which fraction is larger: 3/8 or 2/5? Enter it exactly as written here.",
-        "acceptedAnswers": [
-          "2/5"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-11-22",
+        "type": "numerical",
+        "prompt": "A water tank is 3/8 full. After 30 litres are added, it is 5/8 full. How many litres does the full tank hold?",
+        "numericAnswer": 120,
         "cs": {
-          "prompt": "Který zlomek je větší: 3/8, nebo 2/5? Zapište ho přesně tak, jak je uveden zde.",
-          "acceptedAnswers": [
-            "2/5"
-          ]
+          "prompt": "Nádrž na vodu je plná ze 3/8. Po přilití 30 litrů je plná z 5/8. Kolik litrů pojme plná nádrž?"
         },
         "reward": 10
       },
@@ -115,18 +109,12 @@
         "reward": 10
       },
       {
-        "id": "math-11-08",
-        "type": "text",
-        "prompt": "Is 91 a prime number? Enter yes or no.",
-        "acceptedAnswers": [
-          "no"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-11-23",
+        "type": "numerical",
+        "prompt": "What is the smallest whole number greater than 1 that leaves a remainder of 1 when divided by 2, by 3, by 4, by 5 and by 6?",
+        "numericAnswer": 61,
         "cs": {
-          "prompt": "Je 91 prvočíslo? Zadejte ano, nebo ne.",
-          "acceptedAnswers": [
-            "ne"
-          ]
+          "prompt": "Jaké je nejmenší celé číslo větší než 1, které při dělení 2, 3, 4, 5 i 6 dává vždy zbytek 1?"
         },
         "reward": 10
       },
@@ -173,19 +161,12 @@
         "reward": 10
       },
       {
-        "id": "math-11-12",
-        "type": "text",
-        "prompt": "Without calculating exactly: is 0.3 × 0.3 greater or less than 0.3? Enter greater or less.",
-        "acceptedAnswers": [
-          "less"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-11-24",
+        "type": "numerical",
+        "prompt": "In a class of 25 students, 40% are girls. Then 5 more girls join the class. What percentage of the class are girls now? Enter the number without the % sign.",
+        "numericAnswer": 50,
         "cs": {
-          "prompt": "Bez přesného výpočtu: je 0,3 · 0,3 větší, nebo menší než 0,3? Zadejte větší, nebo menší.",
-          "acceptedAnswers": [
-            "menší",
-            "mensi"
-          ]
+          "prompt": "Ve třídě je 25 žáků a 40 % z nich jsou dívky. Pak do třídy přibude 5 dalších dívek. Kolik procent třídy nyní tvoří dívky? Zadejte číslo bez znaku %."
         },
         "reward": 10
       },
@@ -232,17 +213,18 @@
         "reward": 10
       },
       {
-        "id": "math-11-16",
+        "id": "math-11-25",
         "type": "text",
-        "prompt": "Always, sometimes or never: the sum of two odd numbers is odd. Enter always, sometimes or never.",
+        "prompt": "Today is Wednesday. Which day of the week will it be 100 days from today? Enter the name of the day.",
         "acceptedAnswers": [
-          "never"
+          "Friday"
         ],
         "ignorePunctuation": false,
         "cs": {
-          "prompt": "Vždy, někdy, nebo nikdy: součet dvou lichých čísel je lichý. Zadejte vždy, někdy, nebo nikdy.",
+          "prompt": "Dnes je středa. Který den v týdnu bude za 100 dní? Zadejte název dne.",
           "acceptedAnswers": [
-            "nikdy"
+            "pátek",
+            "patek"
           ]
         },
         "reward": 10
@@ -302,34 +284,34 @@
     ],
     "14–16": [
       {
-        "id": "math-14-01",
+        "id": "math-14-21",
         "type": "multiple-choice",
-        "prompt": "A phone plan costs €12 per month plus €0.05 for each minute of calls. Which expression gives the monthly cost in euros for m minutes?",
+        "prompt": "A taxi fare is a fixed fee plus a fixed amount for each kilometre. A 4 km ride costs €11 and a 10 km ride costs €20. What is the fixed fee?",
         "choices": [
-          "12m + 0.05",
-          "12 + 0.05m",
-          "(12 + 0.05)m",
-          "12 + 5m"
+          "€1.50",
+          "€2.75",
+          "€5.00",
+          "€9.00"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "cs": {
-          "prompt": "Tarif stojí 12 € měsíčně plus 0,05 € za každou minutu hovorů. Který výraz udává měsíční cenu v eurech při m minutách?",
+          "prompt": "Cena jízdy taxíkem se skládá z pevného poplatku a pevné částky za každý kilometr. Jízda 4 km stojí 11 € a jízda 10 km stojí 20 €. Jaký je pevný poplatek?",
           "choices": [
-            "12m + 0,05",
-            "12 + 0,05m",
-            "(12 + 0,05)m",
-            "12 + 5m"
+            "1,50 €",
+            "2,75 €",
+            "5,00 €",
+            "9,00 €"
           ]
         },
         "reward": 10
       },
       {
-        "id": "math-14-02",
+        "id": "math-14-22",
         "type": "numerical",
-        "prompt": "Solve 5(x − 3) = 2x + 9 for x.",
-        "numericAnswer": 8,
+        "prompt": "The sum of three consecutive whole numbers is 6 less than four times the smallest of them. What is the smallest of the three numbers?",
+        "numericAnswer": 9,
         "cs": {
-          "prompt": "Vyřešte rovnici 5(x − 3) = 2x + 9 s neznámou x."
+          "prompt": "Součet tří po sobě jdoucích celých čísel je o 6 menší než čtyřnásobek nejmenšího z nich. Jaké je nejmenší z těchto tří čísel?"
         },
         "reward": 10
       },
@@ -344,18 +326,12 @@
         "reward": 10
       },
       {
-        "id": "math-14-04",
-        "type": "text",
-        "prompt": "Does the point (3, −2) lie on the line y = −2x + 4? Enter yes or no.",
-        "acceptedAnswers": [
-          "yes"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-14-23",
+        "type": "numerical",
+        "prompt": "A straight line passes through the points (1, 5) and (4, −1). At what x-coordinate does it cross the x-axis?",
+        "numericAnswer": 3.5,
         "cs": {
-          "prompt": "Leží bod [3; −2] na přímce y = −2x + 4? Zadejte ano, nebo ne.",
-          "acceptedAnswers": [
-            "ano"
-          ]
+          "prompt": "Přímka prochází body [1; 5] a [4; −1]. V jaké souřadnici x protíná osu x?"
         },
         "reward": 10
       },
@@ -392,27 +368,29 @@
         "reward": 10
       },
       {
-        "id": "math-14-07",
+        "id": "math-14-24",
         "type": "numerical",
-        "prompt": "Calculate (6 × 10^5) × (4 × 10^−2). Enter the result as an ordinary number.",
-        "numericAnswer": 24000,
+        "prompt": "Light travels at 3 × 10^8 m/s. The Sun is 1.5 × 10^11 m from Earth. How many minutes does sunlight take to reach Earth? Round to one decimal place.",
+        "numericAnswer": 8.3,
         "cs": {
-          "prompt": "Vypočítejte (6 · 10^5) · (4 · 10^−2). Výsledek zadejte jako obyčejné číslo."
+          "prompt": "Světlo se šíří rychlostí 3 · 10^8 m/s. Slunce je od Země vzdáleno 1,5 · 10^11 m. Kolik minut letí sluneční světlo na Zemi? Zaokrouhlete na jedno desetinné místo."
         },
+        "tolerance": 0.05,
         "reward": 10
       },
       {
-        "id": "math-14-08",
+        "id": "math-14-25",
         "type": "text",
-        "prompt": "Which is greater: 2^10 or 10^3? Enter your answer exactly as written here.",
+        "prompt": "The points A(0, 0), B(4, 3), C(8, 0) and D(4, −3) are joined in that order. What is the most specific name for the quadrilateral ABCD? Enter one word.",
         "acceptedAnswers": [
-          "2^10"
+          "rhombus"
         ],
         "ignorePunctuation": false,
         "cs": {
-          "prompt": "Co je větší: 2^10, nebo 10^3? Odpověď zapište přesně tak, jak je uvedena zde.",
+          "prompt": "Body A[0; 0], B[4; 3], C[8; 0] a D[4; −3] spojíme v tomto pořadí. Jaký je nejpřesnější název čtyřúhelníku ABCD? Zadejte jedno slovo.",
           "acceptedAnswers": [
-            "2^10"
+            "kosočtverec",
+            "kosoctverec"
           ]
         },
         "reward": 10
@@ -460,19 +438,12 @@
         "reward": 10
       },
       {
-        "id": "math-14-12",
-        "type": "text",
-        "prompt": "Always, sometimes or never: the square of a number is greater than the number itself. Enter always, sometimes or never.",
-        "acceptedAnswers": [
-          "sometimes"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-14-26",
+        "type": "numerical",
+        "prompt": "A rectangle has a perimeter of 34 cm and an area of 60 cm². How long is its longer side, in cm?",
+        "numericAnswer": 12,
         "cs": {
-          "prompt": "Vždy, někdy, nebo nikdy: druhá mocnina čísla je větší než samotné číslo. Zadejte vždy, někdy, nebo nikdy.",
-          "acceptedAnswers": [
-            "někdy",
-            "nekdy"
-          ]
+          "prompt": "Obdélník má obvod 34 cm a obsah 60 cm². Jak dlouhá je jeho delší strana v cm?"
         },
         "reward": 10
       },
@@ -520,18 +491,12 @@
         "reward": 10
       },
       {
-        "id": "math-14-16",
-        "type": "text",
-        "prompt": "The sequence 3, 7, 11, 15, … continues by adding 4 each time. Is 101 a term of this sequence? Enter yes or no.",
-        "acceptedAnswers": [
-          "no"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-14-27",
+        "type": "numerical",
+        "prompt": "The sequence 3, 7, 11, 15, … continues by adding 4 each time. Counting 3 as term 1, what is the term number of the first term greater than 500?",
+        "numericAnswer": 126,
         "cs": {
-          "prompt": "Posloupnost 3, 7, 11, 15, … pokračuje vždy přičtením 4. Je 101 členem této posloupnosti? Zadejte ano, nebo ne.",
-          "acceptedAnswers": [
-            "ne"
-          ]
+          "prompt": "Posloupnost 3, 7, 11, 15, … pokračuje přičítáním 4. Číslo 3 je 1. člen. Kolikátý člen je první, který je větší než 500?"
         },
         "reward": 10
       },
@@ -593,72 +558,66 @@
     ],
     "17–18": [
       {
-        "id": "math-17-01",
+        "id": "math-17-21",
         "type": "multiple-choice",
-        "prompt": "f(x) = 2x + 3 and g(x) = x². Which expression is f(g(x))?",
+        "prompt": "f(x) = (x + 1)/(x − 2), for x ≠ 2. Which expression is the inverse function f⁻¹(x)?",
         "choices": [
-          "2x² + 3",
-          "(2x + 3)²",
-          "2x² + 3x",
-          "4x² + 3"
+          "(x − 2)/(x + 1)",
+          "(2x − 1)/(x + 1)",
+          "(2x + 1)/(x − 1)",
+          "(x − 1)/(2x + 1)"
         ],
-        "correctIndex": 0,
+        "correctIndex": 2,
         "cs": {
-          "prompt": "f(x) = 2x + 3 a g(x) = x². Kterému výrazu se rovná f(g(x))?",
+          "prompt": "f(x) = (x + 1)/(x − 2) pro x ≠ 2. Který výraz je inverzní funkce f⁻¹(x)?",
           "choices": [
-            "2x² + 3",
-            "(2x + 3)²",
-            "2x² + 3x",
-            "4x² + 3"
+            "(x − 2)/(x + 1)",
+            "(2x − 1)/(x + 1)",
+            "(2x + 1)/(x − 1)",
+            "(x − 1)/(2x + 1)"
           ]
         },
         "reward": 10
       },
       {
-        "id": "math-17-02",
+        "id": "math-17-22",
         "type": "numerical",
-        "prompt": "An arithmetic sequence begins 5, 9, 13, … Find the sum of its first 20 terms.",
-        "numericAnswer": 860,
+        "prompt": "A theatre has 20 seats in its first row, and each row has 3 more seats than the row in front of it. The theatre has 1400 seats in total. How many rows does it have?",
+        "numericAnswer": 25,
         "cs": {
-          "prompt": "Aritmetická posloupnost začíná 5, 9, 13, … Určete součet jejích prvních 20 členů."
+          "prompt": "Divadlo má v první řadě 20 sedadel a každá další řada má o 3 sedadla více než řada před ní. Divadlo má celkem 1400 sedadel. Kolik má řad?"
         },
         "reward": 10
       },
       {
-        "id": "math-17-03",
+        "id": "math-17-23",
         "type": "multiple-choice",
-        "prompt": "What is the gradient of the curve y = x² − 4x + 1 at the point where x = 3?",
+        "prompt": "The tangent to the curve y = x³ − 3x at the point where x = 2 crosses the y-axis. At which point?",
         "choices": [
-          "−2",
-          "2",
-          "6",
-          "5"
+          "(0, 2)",
+          "(0, −16)",
+          "(0, −22)",
+          "(0, 16)"
         ],
         "correctIndex": 1,
         "cs": {
-          "prompt": "Jaká je směrnice tečny ke křivce y = x² − 4x + 1 v bodě, kde x = 3?",
+          "prompt": "Tečna ke křivce y = x³ − 3x v bodě, kde x = 2, protíná osu y. V jakém bodě?",
           "choices": [
-            "−2",
-            "2",
-            "6",
-            "5"
+            "[0; 2]",
+            "[0; −16]",
+            "[0; −22]",
+            "[0; 16]"
           ]
         },
         "reward": 10
       },
       {
-        "id": "math-17-04",
-        "type": "text",
-        "prompt": "Is f(x) = x³ − 3x increasing at x = 0.5? Enter yes or no.",
-        "acceptedAnswers": [
-          "no"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-17-24",
+        "type": "numerical",
+        "prompt": "Find the local minimum value of f(x) = x³ − 3x² − 9x + 5. Enter the value of f(x) there, not x.",
+        "numericAnswer": -22,
         "cs": {
-          "prompt": "Je funkce f(x) = x³ − 3x v bodě x = 0,5 rostoucí? Zadejte ano, nebo ne.",
-          "acceptedAnswers": [
-            "ne"
-          ]
+          "prompt": "Určete lokální minimum funkce f(x) = x³ − 3x² − 9x + 5. Zadejte hodnotu f(x) v tomto bodě, nikoli x."
         },
         "reward": 10
       },
@@ -673,28 +632,28 @@
         "reward": 10
       },
       {
-        "id": "math-17-06",
+        "id": "math-17-25",
         "type": "numerical",
-        "prompt": "Find the area enclosed between the curve y = x², the x-axis and the line x = 3.",
-        "numericAnswer": 9,
+        "prompt": "Find the area of the region enclosed between the curve y = x² and the line y = 2x + 3. Round to 2 decimal places.",
+        "numericAnswer": 10.67,
         "cs": {
-          "prompt": "Určete obsah plochy ohraničené křivkou y = x², osou x a přímkou x = 3."
+          "prompt": "Určete obsah oblasti ohraničené křivkou y = x² a přímkou y = 2x + 3. Zaokrouhlete na 2 desetinná místa."
         },
+        "tolerance": 0.005,
         "reward": 10
       },
       {
-        "id": "math-17-07",
+        "id": "math-17-26",
         "type": "text",
-        "prompt": "Is f(x) = x⁴ − x² an even function, an odd function, or neither? Enter even, odd or neither.",
+        "prompt": "A bag holds 5 red and 3 blue counters. Two counters are taken out without replacement. Given that at least one of them is blue, what is the probability that both are blue? Enter it as a fraction in lowest terms, such as 2/9.",
         "acceptedAnswers": [
-          "even"
+          "1/6"
         ],
         "ignorePunctuation": false,
         "cs": {
-          "prompt": "Je funkce f(x) = x⁴ − x² sudá, lichá, nebo ani jedno? Zadejte sudá, lichá, nebo ani jedno.",
+          "prompt": "V sáčku je 5 červených a 3 modré žetony. Bez vracení vytáhneme dva žetony. Víme, že alespoň jeden z nich je modrý. Jaká je pravděpodobnost, že jsou modré oba? Zadejte ji jako zlomek v základním tvaru, například 2/9.",
           "acceptedAnswers": [
-            "sudá",
-            "suda"
+            "1/6"
           ]
         },
         "reward": 10
@@ -742,20 +701,12 @@
         "reward": 10
       },
       {
-        "id": "math-17-11",
-        "type": "text",
-        "prompt": "As x grows without limit, which becomes larger and stays larger: x^10 or 1.1^x? Enter your answer exactly as written here.",
-        "acceptedAnswers": [
-          "1.1^x",
-          "1,1^x"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-17-27",
+        "type": "numerical",
+        "prompt": "How many solutions does 2sin²x − sin x − 1 = 0 have for 0° ≤ x < 360°?",
+        "numericAnswer": 3,
         "cs": {
-          "prompt": "Když x roste nade všechny meze, co se stane větším a už větší zůstane: x^10, nebo 1,1^x? Odpověď zapište přesně tak, jak je uvedena zde.",
-          "acceptedAnswers": [
-            "1,1^x",
-            "1.1^x"
-          ]
+          "prompt": "Kolik řešení má rovnice 2sin²x − sin x − 1 = 0 pro 0° ≤ x < 360°?"
         },
         "reward": 10
       },
@@ -800,7 +751,7 @@
         "cs": {
           "prompt": "Férovou mincí hodíme 6krát. Určete pravděpodobnost, že padne právě 2krát panna. Zaokrouhlete na 4 desetinná místa."
         },
-        "tolerance": 5e-05,
+        "tolerance": 0.00005,
         "reward": 10
       },
       {
@@ -815,18 +766,12 @@
         "reward": 10
       },
       {
-        "id": "math-17-16",
-        "type": "text",
-        "prompt": "Does the infinite series 1 + 1/2 + 1/3 + 1/4 + … converge? Enter yes or no.",
-        "acceptedAnswers": [
-          "no"
-        ],
-        "ignorePunctuation": false,
+        "id": "math-17-28",
+        "type": "numerical",
+        "prompt": "Find the constant term (the term without x) in the expansion of (2x − 1/x)^6.",
+        "numericAnswer": -160,
         "cs": {
-          "prompt": "Konverguje nekonečná řada 1 + 1/2 + 1/3 + 1/4 + …? Zadejte ano, nebo ne.",
-          "acceptedAnswers": [
-            "ne"
-          ]
+          "prompt": "Určete absolutní člen (člen bez x) v rozvoji (2x − 1/x)^6."
         },
         "reward": 10
       },

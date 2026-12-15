@@ -23,9 +23,9 @@ async function serve(db: DatabaseSync) {
   }
   return { call, close: () => new Promise<void>(resolve => server.close(() => resolve())) }
 }
-// Pins the match clock halfway through tick `ticks` (5 s each), so a test step never crosses a tick.
-const atTick = (db: DatabaseSync, ticks: number) => { const startedAt = Date.now() - ticks * 5000 - 2500; db.prepare("UPDATE config SET value = ? WHERE key = 'started_at'").run(String(startedAt)); return startedAt }
-interface History { moves: { tick: number; team: string; dir: string; steps: number; captured: number; cut: string[] }[] }
+// Pins the match clock halfway through tick `ticks` (3 s each), so a test step never crosses a tick.
+const atTick = (db: DatabaseSync, ticks: number) => { const startedAt = Date.now() - ticks * 3000 - 1500; db.prepare("UPDATE config SET value = ? WHERE key = 'started_at'").run(String(startedAt)); return startedAt }
+interface History { moves: { tick: number; team: string; dir: string; captured: number; cut: string[] }[] }
 // Records every transaction started on this connection.
 function transactions(db: DatabaseSync) {
   const begins: string[] = [], exec = db.exec.bind(db)
@@ -60,6 +60,7 @@ test('exact grading normalises only permitted differences', () => {
   assert(isCorrect(numeric, '9.83')); assert(!isCorrect(numeric, '9.84'))
   assert(isCorrect({ ...numeric, numericAnswer: 5, tolerance: 0 }, '5.0'))
   assert(isCorrect(numeric, '9,81'))
+  assert(isCorrect({ ...numeric, numericAnswer: -4, tolerance: 0 }, '−4'))
   assert.equal(parseNumber(',5'), 0.5)
   assert.equal(parseNumber('1,5e2'), 150)
   assert(isCorrect(text, '  BUNĚČNÁ   MEMBRÁNA '))
@@ -115,10 +116,10 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert.equal((await request('/admin/start', a.cookie, {})).status, 401)
     assert.equal((await request('/team/answer', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][0].id, answer: answerFor(bank.physics['11–13'][0]) })).status, 409)
     assert.equal((await request('/team/skip', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][0].id })).status, 409)
-    assert.equal((await request('/team/game/order', a.cookie, { dir: 'up' })).status, 409)
+    assert.equal((await request('/team/game/order', a.cookie, { stop: true })).status, 409)
     // The board is made when the match starts.
     assert.equal(a.body.game.board, null)
-    assert.deepEqual(a.body.game.clock, { tick: 0, total: 720 })
+    assert.deepEqual(a.body.game.clock, { tick: 0, total: 1200 })
     const starts = await Promise.all([request<CompetitionState>('/admin/start', admin, {}), request<CompetitionState>('/admin/start', admin, {})])
     assert.deepEqual(starts.map(r => r.status).sort(), [200, 409])
     const clock = (await request<CompetitionState>('/competition')).body
@@ -178,19 +179,30 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     const slot = (id: string) => current.game.players.findIndex(p => p.team === id)
     assert.deepEqual([create.body.id, other.body.id].map(id => board.owner.filter(o => o === slot(id)).length), [9, 9])
     assert.deepEqual(current.game.players.map(p => [p.name, p.mascot, p.land]), [['Older Team', '🐸', 9], ['Photon Pigeons', '🦊', 9]])
-    for (const bad of [{ dir: 'north' }, {}, { x: 0, y: 0 }, { dir: 'up', steps: 0 }, { dir: 'up', steps: 31 }, { dir: 'up', z: 1 }]) assert.equal((await request('/team/game/order', a.cookie, bad)).status, 400, JSON.stringify(bad))
-    assert.deepEqual(await request('/team/game/order', c.cookie, { dir: 'up' }).then(r => [r.status, r.body.error]), [409, 'No steps left. Answer questions to earn more.'])
-    // A dash north stops at the edge, paying 1 Research a step actually taken.
+    for (const bad of [{ dir: 'north' }, {}, { dir: 'up' }, { to: { x: 0 } }, { to: { x: 0.5, y: 0 } }, { to: { x: -1, y: 0 } }, { stop: false }, { to: { x: 0, y: 0 }, stop: true }]) assert.equal((await request('/team/game/order', a.cookie, bad)).status, 400, JSON.stringify(bad))
+    // A route to the farther of the top and bottom edges (homes are placed at random): the plan costs nothing, is seen by the whole team and never by rivals.
+    const up = home.y >= board.height / 2, edge = up ? 0 : board.height - 1, far = Math.abs(edge - home.y)
     atTick(db, 0)
-    const dashed = (await request<TeamState>('/team/game/order', a.cookie, { dir: 'up', steps: 30 })).body
-    assert.deepEqual([dashed.game.board!.heads[create.body.id], dashed.team.research], [{ x: home.x, y: 0 }, 45 - home.y])
-    assert.deepEqual(await request('/team/game/order', a.cookie, { dir: 'up' }).then(r => [r.status, r.body.error]), [409, 'That is the edge of the board.'])
-    // Concurrent reads play each tick once: 9 cells of land pay 9 points a tick.
-    atTick(db, 13)
+    const planned = (await request<TeamState>('/team/game/order', a.cookie, { to: { x: home.x, y: edge } })).body
+    assert.deepEqual([planned.game.own.route.length, planned.team.research], [far, 45])
+    assert.deepEqual((await request<TeamState>('/team/state', b.cookie)).body.game.own.route, planned.game.own.route)
+    assert(!JSON.stringify((await request<TeamState>('/team/state', c.cookie)).body).includes('"route":[' + planned.game.own.route[0]))
+    assert.deepEqual(await request('/team/game/order', a.cookie, { to: { x: 999, y: 0 } }).then(r => [r.status, r.body.error]), [409, 'That is the edge of the board.'])
+    // It is walked one cell a tick, whoever asks and however late, and only steps taken cost Research.
+    atTick(db, 2)
+    const under = (await request<TeamState>('/team/state', c.cookie)).body.game.board!.heads[create.body.id]
+    assert.deepEqual(under, { x: home.x, y: home.y + (up ? -2 : 2) })
+    atTick(db, far + 1)
+    const walked = (await request<TeamState>('/team/state', a.cookie)).body
+    assert.deepEqual([walked.game.board!.heads[create.body.id], walked.team.research, walked.game.own.route], [{ x: home.x, y: edge }, 45 - far, []])
+    // Concurrent reads play each tick once. The score is the 35 net Research the answers earned (not the
+    // 10 to start with) plus 9 cells × 20 ticks at 1 point per 40: 4.5. Walking costs no score, and the
+    // other team lost 10 to penalties.
+    atTick(db, 20)
     const reads = await Promise.all([a, b, c, a, c].map(device => request<TeamState>('/team/state', device.cookie)))
-    assert(reads.every(r => r.body.game.clock.tick === 13))
-    assert.deepEqual([reads[0]!.body.game.own.score, reads[2]!.body.game.own.score], [117, 117])
-    assert.equal((await request<AdminTeam[]>('/admin/teams', admin)).body.find(t => t.id === create.body.id)!.score, 117)
+    assert(reads.every(r => r.body.game.clock.tick === 20))
+    assert.deepEqual([reads[0]!.body.game.own.score, reads[2]!.body.game.own.score], [39, -6])
+    assert.equal((await request<AdminTeam[]>('/admin/teams', admin)).body.find(t => t.id === create.body.id)!.score, 39)
     const saved = (await request<TeamState>('/team/state', a.cookie)).body
     await close(); db.close(); db = openDatabase(path); server = createApp(db, bank, 'test-password').listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve)); base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`
     const restored = (await request<TeamState>('/team/state', a.cookie)).body
@@ -205,12 +217,12 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert(subjects.every(subject => atEnd.progress[subject].question === null))
     assert.equal((await answer('physics', bank.physics['11–13'][4])).status, 409)
     assert.equal((await request('/team/skip', a.cookie, { subject: 'physics', questionId: bank.physics['11–13'][4].id })).status, 409)
-    assert.equal((await request('/team/game/order', a.cookie, { dir: 'down' })).status, 409)
+    assert.equal((await request('/team/game/order', a.cookie, { stop: true })).status, 409)
     assert.equal((await request('/admin/start', admin, {})).status, 409)
     // The last tick runs at the deadline; the history keeps every move.
-    assert.equal(atEnd.game.clock.tick, 720)
+    assert.equal(atEnd.game.clock.tick, 1200)
     const history = (await request<History>('/admin/history', admin)).body
-    assert.deepEqual(history.moves.map(o => [o.team, o.dir, o.steps]), [[create.body.id, 'up', home.y]])
+    assert.deepEqual(history.moves.map(o => [o.tick, o.team, o.dir]), Array.from({ length: far }, (_, k) => [k + 1, create.body.id, up ? 'up' : 'down']))
     assert.equal((await request('/admin/history', a.cookie)).status, 401)
     assert.equal((await request<TeamState>('/team/state', a.cookie)).body.team.research, atEnd.team.research)
     // No typed confirmation: the admin screen asks before it sends the reset.
@@ -220,7 +232,7 @@ test('competition API: multi-device atomic scoring, game, admin and restart pers
     assert.equal(reset.team.research, 0); assert.equal(reset.team.earned, 0); assert.equal(reset.team.skipsUsed, 0)
     assert(subjects.every(s => reset.progress[s].completed === 0))
     assert.deepEqual([reset.game.board, reset.game.clock.tick], [null, 0])
-    assert.deepEqual(reset.game.own, { score: 0, land: 0 })
+    assert.deepEqual(reset.game.own, { score: 0, land: 0, route: [] })
     assert(reset.standings.teams.every(team => team.score === 0))
     assert.equal((await request<History>('/admin/history', admin)).body.moves.length, 0)
     await request(`/admin/teams/${create.body.id}`, admin, {}, 'DELETE')
@@ -353,6 +365,9 @@ test('short science answers accept explicit bilingual variants without accepting
     ['biology', '11–13', 10, ['brown', 'hnědá', 'hneda'], ['green', 'zelená']],
     ['biology', '14–16', 18, ['B'], ['A', 'C']],
     ['biology', '17–18', 2, ['AUGCUU', 'augcuu'], ['TACGAA', 'AUGCTT']],
+    // Ice or liquid: plain "water" names neither, so it scores nothing.
+    ['biology', '17–18', 1, ['liquid', 'kapalina'], ['water', 'voda', 'ice', 'led']],
+    ['ess', '14–16', 1, ['decreases', 'falls', 'klesá', 'klesa'], ['increases', 'roste']],
     ['chemistry', '11–13', 13, ['CO2', 'CO₂', 'oxid uhličitý', 'oxid uhlicity'], ['oxygen', 'kyslík']],
     ['chemistry', '17–18', 8, ['C2H4', 'C₂H₄', 'CH2=CH2'], ['C2H6']],
     ['chemistry', '17–18', 11, ['NH3', 'NH₃'], ['NH4+', 'HA']],
@@ -388,31 +403,31 @@ test('standings freeze before the first post-cutoff action, persist across resta
     const b = (await call('/team/login', '', { code: 'BBBB' })).cookie
     await call('/admin/start', admin, {})
     db.exec('UPDATE teams SET research = 100000')
-    // Each team holds its 9-cell home from the start: 9 points a tick.
+    // Each team holds its 9-cell home from the start: 9 points every 40 ticks.
     atTick(db, 30)
     const before = (await call('/team/state', a)).data as TeamState
     assert.equal(before.standings.frozenAt, null)
-    assert.deepEqual(before.standings.teams.map(t => t.score), [270, 270])
-    // Jump past the cutoff (55:00, tick 660) to tick 684 with no request in between.
-    // The first request is a move (one step, still at home): ticks up to 660 count towards
+    assert.deepEqual(before.standings.teams.map(t => t.score), [6, 6])
+    // Jump past the cutoff (55:00, tick 1100) to tick 1120 with no request in between.
+    // The first request is an order: ticks up to 1100 count towards
     // the frozen standings, the rest only towards the live scores. All of that, and the
-    // move itself, happen in one transaction.
-    const begins = transactions(db), start = atTick(db, 684)
-    const after = (await call('/team/game/order', a, { dir: 'up' })).data as TeamState
+    // order itself, happen in one transaction.
+    const begins = transactions(db), start = atTick(db, 1120)
+    const after = (await call('/team/game/order', a, { stop: true })).data as TeamState
     assert.equal(begins.length, 1)
     assert.equal(after.standings.frozenAt, start + 55 * 60 * 1000)
-    assert.deepEqual([after.game.clock.tick, after.game.own.score], [684, 684 * 9])
-    assert.deepEqual(after.standings.teams.map(t => t.score), [660 * 9, 660 * 9])
-    atTick(db, 720)
+    assert.deepEqual([after.game.clock.tick, after.game.own.score], [1120, 252])
+    assert.deepEqual(after.standings.teams.map(t => t.score), [247, 247])
+    atTick(db, 1200)
     const later = (await call('/team/state', a)).data as TeamState
-    assert.deepEqual([later.game.clock.tick, later.standings], [720, after.standings])
-    assert.deepEqual(((await call('/admin/teams', admin)).data as AdminTeam[]).map(t => t.score), [720 * 9, 720 * 9])
+    assert.deepEqual([later.game.clock.tick, later.standings], [1200, after.standings])
+    assert.deepEqual(((await call('/admin/teams', admin)).data as AdminTeam[]).map(t => t.score), [270, 270])
     await close(); db.close(); db = openDatabase(path)
     server = createApp(db, bank, 'test-password').listen(0, '127.0.0.1')
     await new Promise<void>(resolve => server.once('listening', resolve))
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`
     const freshLogin = (await call('/team/login', '', { code: 'AAAA' })).data as TeamState
-    assert.deepEqual([freshLogin.standings, freshLogin.game.clock.tick], [after.standings, 720])
+    assert.deepEqual([freshLogin.standings, freshLogin.game.clock.tick], [after.standings, 1200])
     await call(`/admin/teams/${bId}`, admin, { name: 'Renamed', age: '11–13', code: 'BBBB' }, 'PUT')
     await call(`/admin/teams/${bId}`, admin, {}, 'DELETE')
     assert.deepEqual(((await call('/team/state', a)).data as TeamState).standings, after.standings)
@@ -481,15 +496,15 @@ test('a poll takes no write lock unless the game is due, and each request catche
     // A change catches up and applies in that same single transaction.
     atTick(db, 2)
     taken = begins.length
-    assert.equal((await call<TeamState>('/team/game/order', team, { dir: 'up' })).body.game.clock.tick, 2)
+    assert.equal((await call<TeamState>('/team/game/order', team, { stop: true })).body.game.clock.tick, 2)
     assert.equal(begins.length, taken + 1)
-    // Past the cutoff (55:00, tick 660) to tick 684, one read plays up to 660,
-    // freezes the standings, then plays on. The 9-cell home pays 9 a tick.
-    atTick(db, 684)
+    // Past the cutoff (55:00, tick 1100) to tick 1120, one read plays up to 1100,
+    // freezes the standings, then plays on. The 9-cell home pays 9 every 40 ticks.
+    atTick(db, 1120)
     taken = begins.length
     const late = (await call<TeamState>('/team/state', team)).body
     assert.equal(begins.length, taken + 1)
-    assert.deepEqual([late.game.clock.tick, late.game.own.score, late.standings.teams.map(t => t.score)], [684, 684 * 9, [660 * 9]])
+    assert.deepEqual([late.game.clock.tick, late.game.own.score, late.standings.teams.map(t => t.score)], [1120, 252, [247]])
   } finally { await close(); other.close(); db.close(); rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -502,13 +517,14 @@ test('settings save only while waiting, apply to the round, and survive a restar
     assert.deepEqual((await server.call<{ settings: Settings }>('/admin/settings', admin)).body.settings, defaultSettings)
     const changed: Settings = { ...defaultSettings, durationMinutes: 30, skipLimit: 7, game: { ...defaultSettings.game, startingResearch: 25 }, booklets: { ...defaultSettings.booklets, ess: 'https://example.org/ess.pdf' } }
     for (const bad of [{ ...changed, freezeMinutes: 30 }, { ...changed, skipLimit: -1 }, { ...changed, booklets: { ...changed.booklets, ess: 'not a link' } }, { ...changed, extra: 1 }]) assert.equal((await server.call('/admin/settings', admin, bad, 'PUT')).status, 400)
-    assert.equal((await server.call('/admin/settings', admin, changed, 'PUT')).status, 200)
+    // A value saved by an earlier version is dropped, not refused.
+    assert.equal((await server.call('/admin/settings', admin, { ...changed, game: { ...changed.game, tileValue: 1 } }, 'PUT')).status, 200)
     const clock = (await server.call<CompetitionState>('/competition')).body
     assert.deepEqual([clock.durationSeconds, clock.skipLimit, clock.booklets.ess], [1800, 7, 'https://example.org/ess.pdf'])
     await server.call('/admin/teams', admin, { name: 'Alpha', age: '11–13', code: 'AAAA' })
     await server.call('/admin/start', admin, {})
     const team = (await server.call<TeamState>('/team/login', '', { code: 'AAAA' })).body
-    assert.deepEqual([team.team.research, team.game.clock.total], [25, 360])
+    assert.deepEqual([team.team.research, team.game.clock.total], [25, 600])
     assert.deepEqual(await server.call('/admin/settings', admin, defaultSettings, 'PUT').then(r => [r.status, r.body.error]), [409, 'Settings can be changed only before the start. Reset the competition first.'])
     await server.close(); db.close(); db = openDatabase(path); server = await serve(db)
     const again = (await server.call('/admin/login', '', { password: 'test-password' })).cookie

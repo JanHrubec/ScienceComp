@@ -42,7 +42,9 @@
             "sluneční energie",
             "slunecni svetlo",
             "svetlo",
-            "slunecni energie"
+            "slunecni energie",
+            "sluneční záření",
+            "slunecni zareni"
           ]
         },
         "reward": 10
@@ -77,7 +79,9 @@
           "gas",
           "gaseous",
           "vapour",
-          "vapor"
+          "vapor",
+          "water vapour",
+          "water vapor"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -91,7 +95,9 @@
             "plynne",
             "plynnem",
             "plynne skupenstvi",
-            "para"
+            "para",
+            "vodní pára",
+            "vodni para"
           ]
         },
         "reward": 10
@@ -146,7 +152,9 @@
         "prompt": "A town replaces absorbent soil with waterproof pavement. The same amount of rain falls; storage and evaporation are unchanged. Should the amount of water running into drains increase or decrease?",
         "acceptedAnswers": [
           "increase",
-          "rise"
+          "rise",
+          "increases",
+          "rises"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -162,7 +170,12 @@
             "rust",
             "zvysit se",
             "zvysi se",
-            "zvyseni"
+            "zvyseni",
+            "vzrůstá",
+            "vzrusta",
+            "roste",
+            "zvyšuje se",
+            "zvysuje se"
           ]
         },
         "reward": 10
@@ -356,7 +369,9 @@
           "amplify",
           "amplifies",
           "reinforce",
-          "reinforces"
+          "reinforces",
+          "amplified",
+          "amplifying"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -402,7 +417,10 @@
         "acceptedAnswers": [
           "decrease",
           "fall",
-          "decline"
+          "decline",
+          "decreases",
+          "falls",
+          "declines"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -413,7 +431,13 @@
             "klesne",
             "snížit se",
             "pokles",
-            "snizit se"
+            "snizit se",
+            "klesá",
+            "klesa",
+            "sníží se",
+            "snizi se",
+            "snižuje se",
+            "snizuje se"
           ]
         },
         "reward": 10
@@ -491,7 +515,8 @@
         "acceptedAnswers": [
           "erosion",
           "soil erosion",
-          "wind erosion"
+          "wind erosion",
+          "water erosion"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -503,7 +528,9 @@
             "větrná eroze",
             "pudni eroze",
             "eroze pudy",
-            "vetrna eroze"
+            "vetrna eroze",
+            "vodní eroze",
+            "vodni eroze"
           ]
         },
         "reward": 10
@@ -841,7 +868,9 @@
         "prompt": "A planet initially receives and loses equal amounts of energy each second. More greenhouse gas temporarily reduces infrared energy escaping to space, while absorbed sunlight stays unchanged. Before a new balance is reached, should the planet’s stored energy increase or decrease?",
         "acceptedAnswers": [
           "increase",
-          "rise"
+          "rise",
+          "increases",
+          "rises"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -855,7 +884,14 @@
             "rust",
             "vzrust",
             "zvysit se",
-            "zvysovat se"
+            "zvysovat se",
+            "roste",
+            "vzrůstá",
+            "vzrusta",
+            "zvyšuje se",
+            "zvysuje se",
+            "zvýší se",
+            "zvysi se"
           ]
         },
         "reward": 10

@@ -64,7 +64,8 @@
         "acceptedAnswers": [
           "RAM",
           "memory",
-          "working memory"
+          "working memory",
+          "random access memory"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -74,7 +75,9 @@
             "operační paměť",
             "paměť",
             "operacni pamet",
-            "pamet"
+            "pamet",
+            "pracovní paměť",
+            "pracovni pamet"
           ]
         },
         "reward": 10
@@ -499,7 +502,9 @@
         "cs": {
           "prompt": "DNS převádí názvy webů na síťové adresy. Web lze otevřít přes číselnou adresu, ale jeho správný název nelze přeložit. Síťové spojení funguje. Kterou službu je vhodné nejdříve zkontrolovat?",
           "acceptedAnswers": [
-            "DNS"
+            "DNS",
+            "systém doménových jmen",
+            "system domenovych jmen"
           ]
         },
         "reward": 10

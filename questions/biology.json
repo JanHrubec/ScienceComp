@@ -71,9 +71,7 @@
           "prompt": "Krev vstupující do orgánu obsahuje málo kyslíku; odcházející krev ho obsahuje více. Vdechovaný vzduch má přitom více kyslíku než vydechovaný. Který orgán převádí kyslík ze vzduchu do krve?",
           "acceptedAnswers": [
             "plíce",
-            "plicní sklípky",
-            "plice",
-            "plicni sklipky"
+            "plice"
           ]
         },
         "reward": 10
@@ -197,7 +195,11 @@
         "type": "text",
         "prompt": "A population contains green and brown insects. On brown ground, birds more often catch the visible green insects. Colour is inherited; insects do not change colour during life. Over many generations, which colour should become more common if other conditions stay the same?",
         "acceptedAnswers": [
-          "brown"
+          "brown",
+          "brown insects",
+          "brown colour",
+          "brown color",
+          "brown ones"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -610,7 +612,9 @@
         "type": "text",
         "prompt": "Insulin normally promotes removal of glucose from blood into cells and storage. In a model, cells stop responding to insulin but glucose entry after a meal stays unchanged. Compared with the normal model, should blood glucose remain higher or lower after that meal?",
         "acceptedAnswers": [
-          "higher"
+          "higher",
+          "remain higher",
+          "higher than normal"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -747,8 +751,7 @@
         "prompt": "Ice floats because its open structure makes it less dense than liquid water. Compare an ice sample and a liquid-water sample of equal VOLUME. Which contains more water molecules: ice or liquid? Ignore dissolved substances.",
         "acceptedAnswers": [
           "liquid",
-          "liquid water",
-          "water"
+          "liquid water"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -756,7 +759,6 @@
           "acceptedAnswers": [
             "kapalina",
             "kapalná voda",
-            "voda",
             "kapalna voda"
           ]
         },
@@ -840,7 +842,9 @@
         "acceptedAnswers": [
           "same",
           "the same",
-          "unchanged"
+          "unchanged",
+          "same amino acid",
+          "no change"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -853,7 +857,9 @@
             "stejna",
             "stejny",
             "beze zmeny",
-            "nezmenena"
+            "nezmenena",
+            "stejná aminokyselina",
+            "stejna aminokyselina"
           ]
         },
         "reward": 10
