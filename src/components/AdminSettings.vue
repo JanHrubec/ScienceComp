@@ -31,10 +31,10 @@ const numbers = [
   { group: 'skipLimit', label: 'Skips per team', min: 0, max: 50 },
 ] as const
 const gameNumbers = [
-  { key: 'startingResearch', label: 'Starting steps', min: 0, max: 1000 },
-  { key: 'tickSeconds', label: 'Seconds between payouts', min: 1, max: 60 },
-  { key: 'tileValue', label: 'Points per cell of land per payout', min: 1, max: 100 },
-  { key: 'tilesPerTeam', label: 'Board cells per team', min: 20, max: 400 },
+  { key: 'startingResearch', label: 'Starting steps', min: 0, max: 1000, step: 1 },
+  { key: 'tickSeconds', label: 'Seconds per turn (one cell walked)', min: 1, max: 60, step: 1 },
+  { key: 'landPointsPerMinute', label: 'Points per cell of land per minute', min: 0.1, max: 100, step: 0.1 },
+  { key: 'tilesPerTeam', label: 'Board cells per team', min: 20, max: 400, step: 1 },
 ] as const
 </script>
 <template>
@@ -48,7 +48,7 @@ const gameNumbers = [
       </fieldset>
       <fieldset :disabled="locked || busy">
         <legend>{{ t('Land Grab') }}</legend>
-        <label v-for="n in gameNumbers" :key="n.key">{{ t(n.label) }}<input v-model.number="form.game[n.key]" type="number" :min="n.min" :max="n.max" step="1" required></label>
+        <label v-for="n in gameNumbers" :key="n.key">{{ t(n.label) }}<input v-model.number="form.game[n.key]" type="number" :min="n.min" :max="n.max" :step="n.step" required></label>
       </fieldset>
       <fieldset :disabled="locked || busy" class="booklets">
         <legend>{{ t('Booklet links') }}</legend>

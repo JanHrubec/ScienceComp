@@ -34,7 +34,8 @@ export function normalizeText(value: string, ignorePunctuation = false): string 
   return (ignorePunctuation ? value.replace(/\p{P}/gu, '') : value).toLowerCase().trim().replace(/\s+/g, ' ')
 }
 export function parseNumber(value: string): number | null {
-  const trimmed = value.trim().replace(',', '.')
+  // A typed or pasted minus sign (−) counts as a hyphen.
+  const trimmed = value.trim().replace(',', '.').replace('−', '-')
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) return null
   const number = Number(trimmed)
   return Number.isFinite(number) ? number : null

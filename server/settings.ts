@@ -10,8 +10,8 @@ export const defaultSettings: Settings = {
   freezeMinutes: 5, // the leaderboard freezes this long before the end
   skipLimit: 5, // skips per team, across all subjects
   game: {
-    tickSeconds: 5, // every tick, each cell of land pays its owner…
-    tileValue: 1, // …this many points
+    tickSeconds: 3, // every tick, heads walk one cell
+    landPointsPerMinute: 0.5, // points each cell of land pays its owner a minute; a step earned by answering is 1 point
     tilesPerTeam: 90, // board area per team (at least 360 cells; 22–48 wide, 15–32 tall)
     startingResearch: 10, // steps every team gets at the start
   },
@@ -33,7 +33,8 @@ export const settingsSchema = z.object({
   durationMinutes: whole(5, 300),
   freezeMinutes: whole(0, 60),
   skipLimit: whole(0, 50),
-  game: z.object({ tickSeconds: whole(1, 60), tileValue: whole(1, 100), tilesPerTeam: whole(20, 400), startingResearch: whole(0, 1000) }).strict(),
+  // Not strict: values saved by an earlier version (`tileValue`) are dropped, not refused.
+  game: z.object({ tickSeconds: whole(1, 60), landPointsPerMinute: z.number().min(0.1).max(100), tilesPerTeam: whole(20, 400), startingResearch: whole(0, 1000) }),
   booklets: z.object(Object.fromEntries(subjects.map(s => [s, link])) as Record<typeof subjects[number], typeof link>).strict(),
 }).strict().refine(s => s.freezeMinutes < s.durationMinutes, { message: 'The freeze must be shorter than the round.', path: ['freezeMinutes'] })
 

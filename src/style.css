@@ -59,9 +59,9 @@ p { margin-bottom: 16px; }
 .research { flex-shrink: 0; white-space: nowrap; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .research span { font-weight: 400; }
 .leave-button { padding-right: 0; }
-/* Widescreen: questions | board | score, leaderboard and D-pad. 4:3 is further down. */
+/* Widescreen: questions | board | score and leaderboard. 4:3 is further down. */
 .questions { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) 200px; grid-template-rows: minmax(0, 1fr); column-gap: 24px; padding: 16px 0 20px; }
-.question-pane { grid-column: 1; grid-row: 1; min-height: 0; overflow-y: auto; padding-right: 8px; }
+.question-pane { grid-column: 1; grid-row: 1; min-height: 0; overflow-y: auto; scroll-padding-bottom: 130px; padding-right: 8px; }
 .subject-tabs { display: flex; gap: 8px 16px; flex-wrap: wrap; }
 .subject-tabs button { padding: 5px 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 400; }
 .subject-tabs button:hover:not(:disabled) { background: transparent; color: #242725; }
@@ -76,7 +76,9 @@ p { margin-bottom: 16px; }
 .choice:hover { background: var(--raised); }
 .choice.checked { background: var(--tint); }
 .choice input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.answer-actions { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+/* Submit, feedback and Skip stay in view while a long question scrolls behind them. */
+.answer-bar { position: sticky; bottom: 0; margin-top: 16px; padding-bottom: 4px; background: #fff; box-shadow: 0 -8px 8px #fff; }
+.answer-actions { display: flex; align-items: center; gap: 16px; }
 .feedback { margin: 12px 0 0; font-size: 14px; }
 .feedback:empty { margin: 0; }
 .scoring-note { margin-top: 12px; }
@@ -84,7 +86,7 @@ p { margin-bottom: 16px; }
 .scoring-note p { margin: 4px 0 0; }
 .written-answer { max-width: 440px; }
 .written-answer input { display: block; width: 100%; margin: 8px 0; font-size: 18px; }
-.skip-area { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.skip-area { margin-top: 8px; color: var(--muted); font-size: 12px; }
 .skip-area > .text-button { padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
 .skip-area > span { margin-left: 8px; }
 .skip-confirm { margin-top: 12px; font-size: 14px; }
@@ -161,9 +163,9 @@ thead small { font-weight: 400; }
 
 .history-link { display: inline-block; margin-right: 20px; font-size: 13px; }
 /* Land Grab: its parts join the questions grid (display: contents). The board fills the right
-   column; score and leaderboard sit under the questions. Only the D-pad and announcements float over the board. */
+   column; score and leaderboard sit under the questions. Only announcements float over the board. */
 .land, .land-layout { display: contents; --ease: cubic-bezier(.22, 1, .36, 1); --hud: rgba(20, 28, 34, .55); }
-.land-side { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.land-side { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
 .stage { grid-column: 2; grid-row: 1; position: relative; min-height: 0; }
 /* The canvas carries the board's frame, so the frame hugs the board; spare room stays plain page. */
 .board { height: 100%; touch-action: manipulation; user-select: none; }
@@ -178,7 +180,8 @@ thead small { font-weight: 400; }
 .hud-stats dd { position: relative; margin: 4px 0 0; font-size: 20px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
 .hud-score dd { font-size: 24px; }
 .hud-stats .broke dd { color: var(--danger); }
-.bump { position: absolute; right: 0; bottom: calc(100% + 4px); color: var(--accent); font-size: 13px; font-weight: 500; animation: rise .7s var(--ease) forwards; }
+/* Re-keyed on every rise, so the animation replays. */
+.hud-score .flash { display: inline-block; transform-origin: left bottom; animation: flash .7s var(--ease); }
 /* Score above the leaderboard, as plain text on the page: no panels, a hairline between them. */
 .hud-ranks { padding-top: 16px; border-top: 1px solid var(--line); }
 .hud-ranks h3 { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 400; }
@@ -194,32 +197,28 @@ thead small { font-weight: 400; }
 .toast.error { color: #ffb4ab; }
 .swatch { flex-shrink: 0; width: 12px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
 .hud-hint { margin: 0; color: var(--muted); font-size: 13px; }
+.hud-hint + .hud-hint { margin-top: -8px; }
 .zoom { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .zoom span { min-width: 92px; text-align: center; }
 .zoom button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #242725; }
 .zoom button:hover:not(:disabled) { background: var(--raised); }
 .zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .zoom svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.dpad { display: grid; justify-content: center; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); gap: 4px; }
-.dpad button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: #2a343c; color: #fff; transition: background-color .15s var(--ease), transform .12s var(--ease); }
-.dpad button:hover:not(:disabled) { background: #1f2933; }
-.dpad button:active { transform: scale(.97); }
-.dpad button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dpad svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.dpad .up { grid-area: 1 / 2; } .dpad .left { grid-area: 2 / 1; } .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
+.hud-hint.short { color: var(--danger); }
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
-@keyframes rise { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-12px); } }
-/* 4:3 and similar: two columns. The board is limited by width, so score, leaderboard and D-pad
+@keyframes flash { from { color: var(--accent); transform: scale(1.12); } }
+/* 4:3 and similar: two columns. The board is limited by width, so score and leaderboard
    sit in a row under it, and the questions keep their whole column. */
 @media (max-aspect-ratio: 3/2) {
   .questions { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .question-pane { grid-row: 1 / -1; }
   .land-side { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 24px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-  .hud-stats { grid-template-columns: auto; gap: 8px; }
+  .hud-stats { grid-template-columns: auto auto; gap: 8px 20px; align-content: start; }
   .hud-ranks { padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--line); }
   .zoom { grid-column: 3; grid-row: 1; }
-  .dpad { grid-column: 3; grid-row: 2 / span 3; align-self: start; }
+  .clear-route { grid-column: 3; grid-row: 2; align-self: start; }
   .hud-hint { grid-column: 1 / 3; }
+  .hud-hint + .hud-hint { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .land * { animation: none !important; transition: none !important; } }
 

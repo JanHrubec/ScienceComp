@@ -49,15 +49,18 @@ test('real browser: admin, multiple sessions, subject progress, shared game and 
   await a.getByRole('button', { name: /^Physics/ }).click(); await expect(a.getByRole('heading', { level: 1 })).toHaveText(bank.physics['11–13'][1].prompt)
   await a.reload(); await expect(a.locator('.team-heading')).toContainText('Photon Pigeons')
   await a.screenshot({ path: testInfo.outputPath('questions-desktop.png'), fullPage: true })
-  // Land Grab sits under the questions. A step costs 1 step, and the other team sees the head move.
+  // Land Grab sits beside the questions. A planned cell is walked on the next tick for 1 step, and the other team sees the head move.
   const head = async (p: Page) => ((await (await p.request.get('/api/team/state')).json()) as TeamState).game.board!.heads
   const before = (await head(c))
-  await a.getByRole('button', { name: 'Up', exact: true }).click()
+  await a.keyboard.press('ArrowUp')
+  await expect(a.locator('.hud-stats')).toContainText(/Route\s*1/)
+  await a.request.post('/__test/rewind/3000')
   await expect(a.locator('.research')).toContainText('39')
   await expect.poll(async () => JSON.stringify(await head(c))).not.toBe(JSON.stringify(before))
-  // A while on, the home land has paid out.
+  // 30 points for the three answers, and a while on the home land has paid too.
+  await expect(a.locator('.hud-score dd')).toHaveText(/^30/)
   await a.request.post('/__test/rewind/70000')
-  await expect(a.locator('.hud-score dd')).not.toHaveText(/^0/)
+  await expect(a.locator('.hud-score dd')).toHaveText(/^3[5-9]/)
   await a.screenshot({ path: testInfo.outputPath('game-desktop.png'), fullPage: true })
   const score = async () => String(((await (await a.request.get('/api/team/state')).json()) as TeamState).game.own.score)
   // Every team sees the leaderboard next to the board.
@@ -75,12 +78,12 @@ test('real browser: admin, multiple sessions, subject progress, shared game and 
   await a.reload(); await expect(a.getByRole('timer')).toHaveText(/5[78]:[0-5][0-9]/)
   await contextA.route('**/api/team/state', async route => {
     const response = await route.fetch(), body = await response.json()
-    body.standings.frozenAt = Date.now()
+    body.standings.frozenAt = body.competition.endsAt - 5 * 60000
     await route.fulfill({ response, json: body })
   })
-  await expect(a.getByText('Frozen for the final 5 minutes.', { exact: true })).toBeVisible()
+  await expect(a.getByText('Frozen for the final 5 min.', { exact: true })).toBeVisible()
   await a.reload()
-  await expect(a.getByText('Frozen for the final 5 minutes.', { exact: true })).toBeVisible()
+  await expect(a.getByText('Frozen for the final 5 min.', { exact: true })).toBeVisible()
   await contextA.unroute('**/api/team/state')
   // An authoritative expiry response should immediately replace either view.
   await contextA.route('**/api/**', async route => {
@@ -132,7 +135,7 @@ test('Czech UI and grading share progress without changing drafts or attempts', 
   expect(unchanged.progress.physics.attempts).toBe(0)
   expect(unchanged.team.research).toBe(10)
   await page.getByRole('button', { name: 'Odeslat odpověď' }).click()
-  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroky')
+  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroků')
   await expect(other.getByRole('heading', { level: 1 })).toHaveText(bank.physics['11–13'][1].prompt)
   await expect(other.getByLabel('Language / Jazyk')).toHaveValue('en')
   await expect(other.locator('.research')).toContainText('20 Steps')
@@ -146,7 +149,7 @@ test('Czech UI and grading share progress without changing drafts or attempts', 
   await expect(page.getByLabel('Your answer')).toHaveValue('60,0')
   await page.getByLabel('Language / Jazyk').selectOption('cs')
   await page.getByRole('button', { name: 'Odeslat odpověď' }).click()
-  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroky')
+  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroků')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(bank.biology['11–13'][2].cs.prompt)
   await chooseCorrect(other, 'physics', 1)
   await other.getByRole('button', { name: 'Submit answer' }).click()
@@ -154,13 +157,13 @@ test('Czech UI and grading share progress without changing drafts or attempts', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(bank.physics['11–13'][2].cs.prompt)
   await page.getByLabel('Vaše odpověď').fill('5,0')
   await page.getByRole('button', { name: 'Odeslat odpověď' }).click()
-  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroky')
+  await expect(page.getByRole('status')).toContainText('Správně · +10 Kroků')
   await page.reload()
   await expect(page.getByLabel('Language / Jazyk')).toHaveValue('cs')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(bank.physics['11–13'][3].cs.prompt)
   await page.getByLabel('Vaše odpověď').fill('  dolů  ')
   await page.getByRole('button', { name: 'Odeslat odpověď' }).click()
-  await expect(page.locator('.research')).toContainText('70 Kroky')
+  await expect(page.locator('.research')).toContainText('70 Kroků')
   await expect(other.locator('.research')).toContainText('70 Steps')
   // Czech scientific text and code output both work, even after switching UI language.
   const csTrack = bank['computer-science']['11–13']
@@ -183,7 +186,7 @@ test('Czech UI and grading share progress without changing drafts or attempts', 
   await expect(other.locator('.research')).toContainText('170 Steps')
   // Land Grab in Czech, under the questions.
   await expect(page.getByRole('region', { name: 'Průběžné pořadí' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Nahoru' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Zrušit trasu' })).toBeVisible()
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: 'Týmy', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Přidat tým' })).toBeVisible()

@@ -67,7 +67,9 @@
           "downwards",
           "toward Earth",
           "towards Earth",
-          "towards the ground"
+          "towards the ground",
+          "straight down",
+          "toward the ground"
         ],
         "ignorePunctuation": false,
         "cs": {
@@ -79,7 +81,9 @@
             "směrem k Zemi",
             "dolu",
             "smerem dolu",
-            "smerem k Zemi"
+            "smerem k Zemi",
+            "svisle dolů",
+            "svisle dolu"
           ]
         },
         "reward": 10
@@ -342,13 +346,15 @@
         "type": "text",
         "prompt": "In a simplified spectrum, gas A absorbs at 450 and 600 nm, B at 450 and 650 nm, and C at 500 and 600 nm. Each gas present produces BOTH of its listed lines. A star’s atmosphere shows only 450, 600 and 650 nm, with no 500 nm line. B is present. Which OTHER gas must also be present: A or C? Ignore shifts caused by motion.",
         "acceptedAnswers": [
-          "A"
+          "A",
+          "gas A"
         ],
         "ignorePunctuation": false,
         "cs": {
           "prompt": "Ve zjednodušeném spektru plyn A pohlcuje při 450 a 600 nm, B při 450 a 650 nm a C při 500 a 600 nm. Každý přítomný plyn vytváří OBĚ uvedené čáry. Atmosféra hvězdy ukazuje jen 450, 600 a 650 nm, bez čáry 500 nm. B je přítomen. Který DALŠÍ plyn musí být také přítomen: A, nebo C? Posuny způsobené pohybem zanedbejte.",
           "acceptedAnswers": [
-            "A"
+            "A",
+            "plyn A"
           ]
         },
         "reward": 10
